@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <RootNamespace>Quantum.Web</RootNamespace>
+    <AssemblyName>Quantum.Web</AssemblyName>
+    <RayforgeHost>Web</RayforgeHost>
+
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <WasmGenerateAppBundle>true</WasmGenerateAppBundle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+    <PackageReference Include="Rayforge.Web" />
+    <ProjectReference Include="..\Quantum.Game\Quantum.Game.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\Assets.props" />
+
+</Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Quantum.HelloWorld</RootNamespace>
+    <AssemblyName>Quantum.Cli</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Quantum.Game\Quantum.Game.csproj" />
+  </ItemGroup>
+
+</Project>

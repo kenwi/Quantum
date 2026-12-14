@@ -1,51 +1,115 @@
-# Quantum
+# Quantum.Visualizer
 
-A small educational C# qubit simulator. It models a single qubit as
+Educational C# qubit simulator with a portable 3D [Rayforge](https://github.com/kenwi/Rayforge) / [Raylib](https://raylib.com) visualizer. The same `Quantum.Game` library drives a native desktop window and a Blazor WebAssembly page.
+
+A qubit is modeled as
 
 ```text
-|ψ⟩ = α|0⟩ + β|1⟩
+|psi> = alpha|0> + beta|1>
 ```
 
-with complex amplitudes α and β (normalized so `|α|² + |β|² = 1`), applies single-qubit gates, and measures with the Born rule.
+with complex amplitudes (normalized so `|alpha|^2 + |beta|^2 = 1`), single-qubit gates, and Born-rule measurement. The 3D view builds Bloch spheres and probability columns from those live amplitudes - not hand-authored scenes per example.
 
 ## Requirements
 
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+- Local Rayforge packages at `../Rayforge/nuget-local` (from that checkout: `./scripts/pack.sh`)
+- A display for the desktop host
+- `wasm-tools` for the web host: `dotnet workload install wasm-tools`
 
-## Vertical slices
+`NuGet.config` points at the local Rayforge feed (template-style package references, not framework project references).
 
-Code is grouped by capability (not by technical layer):
+## Structure (Rayforge template)
+
+```text
+Quantum.Game/       net11.0 library: simulator slices + 3D viz (Rayforge.Core + Raylib-cs)
+Quantum.Desktop/    desktop host: GameOptions + DesktopRunner
+Quantum.Web/        Blazor WebAssembly host: GameOptions + AddRayforge
+Quantum.Cli/        text hello-world demos
+Classical/          classical companion gates
+Assets/             shared source assets (copied by Assets.props)
+Assets.props        asset plumbing for both hosts
+Quantum.slnx        solution
+```
+
+`Quantum.Game` may use `Rayforge.Core` and `Raylib-cs` only. It must not reference Blazor, JS interop, `Rayforge.Web`, or `Rayforge.Desktop`. Use `Context.IsBrowser` for platform differences; do not add `#if BROWSER`.
+
+### Vertical slices inside `Quantum.Game/`
 
 | Slice | Folder | Responsibility |
 |-------|--------|----------------|
-| Amplitudes | `Amplitudes/` | Complex amplitudes (`record struct Complex`) |
-| Qubits | `Qubits/` | Single-qubit state, Born-rule measure |
+| Amplitudes | `Amplitudes/` | Complex amplitudes |
+| Qubits | `Qubits/` | Single-qubit state, Bloch helpers, Born measure |
 | Gates | `Gates/` | `IGate`, Pauli-X, Hadamard |
 | Register | `Register/` | Product-state multi-qubit register |
-| HelloWorld | `HelloWorld/` | Runnable demos + explanation |
+| Demos | `Demos/` | Educational tour over live state |
+| State / Render | `State/`, `Render/` | Bloch mapping, HUD, hover explainers, UI scale |
 
-Classical companion uses the same idea: `Classical/Echo`, `Classical/And`, `Classical/HelloWorld`.
-
-## Run the hello-world
-
-From the repository root:
+## Run
 
 ```bash
-dotnet run --project Quantum.csproj
+dotnet restore Quantum.slnx
+dotnet run --project Quantum.Desktop   # 3D visualizer (primary)
+dotnet run --project Quantum.Web       # browser host
+dotnet run --project Quantum.Cli       # text demos
+dotnet run --project Classical/Classical.csproj
 ```
 
-Or build the whole solution (Quantum + Classical):
+The desktop host opens a 1440x900 window. The web host prints a DevServer URL.
+
+### Tour controls
+
+| Input | Action |
+|-------|--------|
+| SPACE / Pause button | Toggle AUTO play vs PAUSED (manual) |
+| N / P or [ / ] / Next Prev buttons | Step example; stays paused |
+| 1-9 | Jump to example (paused) |
+| R | Reset tour to first example |
+| U / Reload | Restore current example setup (drop edits) |
+
+Auto-play shows a progress bar under the title. Stepping or editing always enters manual mode.
+
+### Live value edits
+
+| Input | Action |
+|-------|--------|
+| Theta / phi sliders | Set Bloch polar angle and relative phase; amplitudes update; 3D redraws |
+| Q / E | Nudge theta |
+| A / D | Nudge phi |
+| Tab / Shift+Tab | Select register wire |
+| X / H / M | Apply Pauli-X, Hadamard, or measure the selected wire |
+
+### Camera and misc
+
+| Input | Action |
+|-------|--------|
+| O | Toggle auto-orbit |
+| Arrow keys | Look around |
+| Hover 3D parts | Educational tooltips (sphere, axes, state vector, Born columns, gates) |
+| S | Screenshot |
+| Esc | Quit |
+
+HUD is drawn to a fixed `1024x576` RenderTexture and Fit-scaled to the window so text stays readable across resolutions.
+
+### Optional capture
 
 ```bash
-dotnet build Quantum.sln
-dotnet run --project Quantum.csproj
+QUANTUM_SCREENSHOT=/tmp/quantum.png QUANTUM_AUTO_QUIT=1 QUANTUM_START_STEP=3 \
+  QUANTUM_FORCE_HOVER=StateVector \
+  dotnet run --project Quantum.Desktop -c Release
 ```
 
-## What the hello-world shows
+## Deploy (web)
 
-`HelloWorld/Program.cs` walks through four short demos:
+```bash
+dotnet publish Quantum.Web -c Release -o artifacts/quantum
+```
 
-1. **Pauli-X (quantum NOT)** flips `|0⟩` to `|1⟩`.
-2. **Hadamard** puts `|0⟩` into equal superposition; **measurement** collapses to 0 or 1.
-3. **Hadamard twice** returns the original state (`H` is its own inverse).
-4. A small **product-state register** applies gates per qubit and measures all bits.
+Serve `artifacts/quantum/wwwroot` with a static server that sends `application/wasm`. Do not hand-edit wasm flags; `Rayforge.Web` supplies them through `buildTransitive`.
+
+## What the examples show
+
+1. Pauli-X (quantum NOT) flips `|0>` to `|1>`.
+2. Hadamard creates equal superposition; measurement collapses with the Born rule.
+3. Hadamard twice returns the original state.
+4. A product-state register applies gates per wire and can measure each bit.

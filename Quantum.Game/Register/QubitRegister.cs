@@ -21,6 +21,12 @@ public sealed class QubitRegister
 
     public void Add(Qubit qubit) => _qubits.Add(qubit.Clone());
 
+    public void Set(int index, Qubit qubit)
+    {
+        EnsureIndex(index);
+        _qubits[index] = qubit.Clone();
+    }
+
     public void Apply(int index, IGate gate)
     {
         EnsureIndex(index);

@@ -1,0 +1,15 @@
+<Project>
+
+  <ItemGroup>
+    <PackageVersion Include="Rayforge.Core" Version="0.1.0-preview.2" />
+    <PackageVersion Include="Rayforge.Web" Version="0.1.0-preview.2" />
+    <PackageVersion Include="Rayforge.Desktop" Version="0.1.0-preview.2" />
+
+    <!-- Must match the Raylib-cs baseline used by Rayforge.Core. -->
+    <PackageVersion Include="Raylib-cs" Version="8.1.0" />
+
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.13" />
+  </ItemGroup>
+
+</Project>

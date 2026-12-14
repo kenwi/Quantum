@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Quantum.Game/Quantum.Game.csproj" />
+  <Project Path="Quantum.Desktop/Quantum.Desktop.csproj" />
+  <Project Path="Quantum.Web/Quantum.Web.csproj" />
+  <Project Path="Quantum.Cli/Quantum.Cli.csproj" />
+  <Project Path="Classical/Classical.csproj" />
+</Solution>

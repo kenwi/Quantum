@@ -4,8 +4,8 @@ using Quantum.Gates;
 namespace Quantum.Qubits;
 
 /// <summary>
-/// A single qubit |ψ⟩ = α|0⟩ + β|1⟩ with complex amplitudes α and β.
-/// Amplitudes stay normalized so |α|² + |β|² = 1.
+/// A single qubit |psi> = alpha|0> + beta|1> with complex amplitudes alpha and beta.
+/// Amplitudes stay normalized so |alpha|² + |beta|² = 1.
 /// </summary>
 public sealed class Qubit : IQubit
 {
@@ -35,7 +35,7 @@ public sealed class Qubit : IQubit
     public static Qubit Zero => new(Complex.One, Complex.Zero, normalize: false);
     public static Qubit One => new(Complex.Zero, Complex.One, normalize: false);
 
-    /// <summary>Equal superposition (|0⟩ + |1⟩) / √2.</summary>
+    /// <summary>Equal superposition (|0> + |1>) / sqrt(2).</summary>
     public static Qubit Plus
     {
         get
@@ -45,7 +45,7 @@ public sealed class Qubit : IQubit
         }
     }
 
-    /// <summary>Equal superposition (|0⟩ - |1⟩) / √2.</summary>
+    /// <summary>Equal superposition (|0> - |1>) / sqrt(2).</summary>
     public static Qubit Minus
     {
         get
@@ -58,7 +58,39 @@ public sealed class Qubit : IQubit
     public Qubit Apply(IGate gate) => gate.Apply(this);
 
     /// <summary>
-    /// Measure in the computational basis (Born rule), then collapse in place to |0⟩ or |1⟩.
+    /// Pure state on the Bloch sphere:
+    /// |psi> = cos(theta/2)|0> + e^(i phi) sin(theta/2)|1>,
+    /// with theta in [0, pi] and phi in (-pi, pi] (or any real, wrapped).
+    /// </summary>
+    public static Qubit FromBloch(double theta, double phi)
+    {
+        theta = Math.Clamp(theta, 0.0, Math.PI);
+        double half = theta * 0.5;
+        double c = Math.Cos(half);
+        double s = Math.Sin(half);
+        return new Qubit(
+            new Complex(c),
+            new Complex(s * Math.Cos(phi), s * Math.Sin(phi)),
+            normalize: false);
+    }
+
+    /// <summary>Bloch polar angle theta in [0, pi] and azimuth phi in (-pi, pi].</summary>
+    public void GetBlochAngles(out double theta, out double phi)
+    {
+        double z = Probability0 - Probability1;
+        z = Math.Clamp(z, -1.0, 1.0);
+        theta = Math.Acos(z);
+
+        // Relative phase from alpha* beta (global phase removed).
+        Complex a = Amplitude0;
+        Complex b = Amplitude1;
+        double xr = a.Real * b.Real + a.Imaginary * b.Imaginary;
+        double yr = a.Real * b.Imaginary - a.Imaginary * b.Real;
+        phi = Math.Atan2(yr, xr);
+    }
+
+    /// <summary>
+    /// Measure in the computational basis (Born rule), then collapse in place to |0> or |1>.
     /// </summary>
     /// <returns>0 or 1</returns>
     public int Measure(Random? random = null)
@@ -96,10 +128,10 @@ public sealed class Qubit : IQubit
         if (Math.Abs(normSquared - 1.0) > 1e-9)
         {
             throw new ArgumentException(
-                $"Qubit amplitudes must satisfy |α|² + |β|² = 1 (got {normSquared}).");
+                $"Qubit amplitudes must satisfy |alpha|² + |beta|² = 1 (got {normSquared}).");
         }
     }
 
     public override string ToString() =>
-        $"({Amplitude0})|0⟩ + ({Amplitude1})|1⟩";
+        $"({Amplitude0})|0> + ({Amplitude1})|1>";
 }

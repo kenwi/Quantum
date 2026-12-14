@@ -1,0 +1,272 @@
+using System.Numerics;
+using Quantum.Demos;
+using Quantum.Gates;
+using Quantum.Render;
+using Quantum.State;
+using Rayforge;
+using Raylib_cs;
+
+namespace Quantum;
+
+/// <summary>
+/// Rayforge desktop game that visualizes Quantum examples in 3D.
+/// Geometry comes from simulator amplitudes (Bloch vectors + Born columns).
+/// Tour can auto-play or be stepped manually; amplitudes are editable live.
+/// </summary>
+public sealed class QuantumGame : GameBase
+{
+    private readonly ExampleTour _tour = new();
+    private readonly StateVisualizer _visualizer = new();
+    private readonly UiCanvas _ui = new();
+    private readonly ControlPanel _controls = new();
+    private float _screenshotTimer = -1f;
+    private bool _quitAfterScreenshot;
+    private string? _screenshotPath;
+
+    protected override void OnInitialize()
+    {
+        _ui.Ensure();
+        Context.Log.Info(
+            $"Quantum ready - UI design {UiCanvas.DesignWidth}x{UiCanvas.DesignHeight}, " +
+            "manual tour + live Bloch edits.");
+
+        if (int.TryParse(Environment.GetEnvironmentVariable("QUANTUM_START_STEP"), out int step) &&
+            step >= 0)
+        {
+            _tour.JumpTo(step);
+        }
+
+        string? path = Environment.GetEnvironmentVariable("QUANTUM_SCREENSHOT");
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            _screenshotPath = path;
+            _screenshotTimer = 1.25f;
+            if (float.TryParse(
+                    Environment.GetEnvironmentVariable("QUANTUM_SCREENSHOT_DELAY"),
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out float delay) &&
+                delay > 0f)
+            {
+                _screenshotTimer = delay;
+            }
+
+            _quitAfterScreenshot =
+                string.Equals(
+                    Environment.GetEnvironmentVariable("QUANTUM_AUTO_QUIT"),
+                    "1",
+                    StringComparison.Ordinal);
+        }
+
+        string? forceHover = Environment.GetEnvironmentVariable("QUANTUM_FORCE_HOVER");
+        if (!string.IsNullOrWhiteSpace(forceHover))
+        {
+            _visualizer.ForceHoverKind = forceHover;
+        }
+    }
+
+    public override void Update(float deltaTime)
+    {
+        Vector2 uiMouse = _ui.ScreenToUi(Raylib.GetMousePosition());
+        _controls.Update(_tour, uiMouse);
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+        {
+            Context.Runtime.RequestQuit();
+            return;
+        }
+
+        HandleTourKeys();
+        HandleEditKeys();
+
+        if (Raylib.IsKeyPressed(KeyboardKey.S))
+        {
+            CaptureScreenshot(DefaultScreenshotPath());
+        }
+
+        _tour.Update(deltaTime);
+        SceneState scene = _tour.BuildScene();
+        _visualizer.Update(deltaTime, scene);
+
+        if (_screenshotTimer >= 0f)
+        {
+            _screenshotTimer -= deltaTime;
+            if (_screenshotTimer <= 0f && _screenshotPath is not null)
+            {
+                CaptureScreenshot(_screenshotPath);
+                _screenshotTimer = -1f;
+                if (_quitAfterScreenshot)
+                {
+                    Context.Runtime.RequestQuit();
+                }
+            }
+        }
+    }
+
+    public override void Draw()
+    {
+        SceneState scene = _tour.BuildScene();
+        Vector2 uiMouse = _ui.ScreenToUi(Raylib.GetMousePosition());
+
+        Raylib.BeginDrawing();
+        Raylib.ClearBackground(Palette.Background);
+
+        _visualizer.Draw(scene);
+
+        _ui.Begin();
+        Hud.Draw(scene, (float)Context.Diagnostics.Fps, _visualizer.Hover, uiMouse, _controls);
+        _ui.EndAndBlit();
+
+        Raylib.EndDrawing();
+    }
+
+    public override void Dispose()
+    {
+        _ui.Dispose();
+    }
+
+    private void HandleTourKeys()
+    {
+        if (Raylib.IsKeyPressed(KeyboardKey.Space))
+        {
+            _tour.TogglePause();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.N) || Raylib.IsKeyPressed(KeyboardKey.RightBracket))
+        {
+            _tour.Next();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.P) || Raylib.IsKeyPressed(KeyboardKey.LeftBracket))
+        {
+            // Avoid fighting with Ctrl/Cmd+P if any host binds it.
+            if (!Raylib.IsKeyDown(KeyboardKey.LeftControl) && !Raylib.IsKeyDown(KeyboardKey.RightControl))
+            {
+                _tour.Previous();
+            }
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.R))
+        {
+            _tour.Reset();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.U))
+        {
+            _tour.ReloadStep();
+        }
+
+        // Jump to example 1..9 (0 -> 10th if present).
+        for (int digit = 0; digit <= 9; digit++)
+        {
+            KeyboardKey key = KeyboardKey.Zero + digit;
+            if (!Raylib.IsKeyPressed(key))
+            {
+                continue;
+            }
+
+            int target = digit == 0 ? 9 : digit - 1;
+            if (target < _tour.Count)
+            {
+                _tour.JumpTo(target);
+            }
+        }
+    }
+
+    private void HandleEditKeys()
+    {
+        if (Raylib.IsKeyPressed(KeyboardKey.Tab))
+        {
+            bool back = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
+            _tour.CycleQubit(back ? -1 : 1);
+        }
+
+        const double thetaStep = 0.06;
+        const double phiStep = 0.08;
+
+        if (Raylib.IsKeyDown(KeyboardKey.Q))
+        {
+            _tour.NudgeTheta(-thetaStep * Raylib.GetFrameTime() * 60.0);
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.E))
+        {
+            _tour.NudgeTheta(thetaStep * Raylib.GetFrameTime() * 60.0);
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.A))
+        {
+            _tour.NudgePhi(-phiStep * Raylib.GetFrameTime() * 60.0);
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.D))
+        {
+            _tour.NudgePhi(phiStep * Raylib.GetFrameTime() * 60.0);
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.X))
+        {
+            _tour.ApplyGate(PauliX.Instance);
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.H))
+        {
+            _tour.ApplyGate(Hadamard.Instance);
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.M))
+        {
+            _tour.MeasureActive();
+        }
+    }
+
+    private void CaptureScreenshot(string path)
+    {
+        try
+        {
+            string fileName = Path.GetFileName(path);
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                fileName = "quantum-viz.png";
+            }
+
+            string localPath = Path.Combine(Directory.GetCurrentDirectory(), fileName);
+            Raylib.TakeScreenshot(fileName);
+
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            if (File.Exists(localPath))
+            {
+                File.Copy(localPath, path, overwrite: true);
+                if (!string.Equals(localPath, path, StringComparison.Ordinal))
+                {
+                    File.Delete(localPath);
+                }
+
+                Context.Log.Info($"Screenshot written: {path}");
+            }
+            else
+            {
+                Context.Log.Warn($"Screenshot file missing after capture: {localPath}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Context.Log.Warn($"Screenshot failed: {ex.Message}");
+        }
+    }
+
+    private static string DefaultScreenshotPath()
+    {
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Work",
+            "Quantum",
+            $"quantum-{stamp}.png");
+    }
+}

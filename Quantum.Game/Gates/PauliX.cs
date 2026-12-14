@@ -3,8 +3,8 @@ using Quantum.Qubits;
 namespace Quantum.Gates;
 
 /// <summary>
-/// Pauli-X (quantum NOT): swaps |0⟩ and |1⟩.
-/// X(α|0⟩ + β|1⟩) = β|0⟩ + α|1⟩.
+/// Pauli-X (quantum NOT): swaps |0> and |1>.
+/// X(alpha|0> + beta|1>) = beta|0> + alpha|1>.
 /// </summary>
 public sealed class PauliX : IGate
 {

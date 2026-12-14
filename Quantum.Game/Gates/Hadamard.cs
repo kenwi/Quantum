@@ -4,9 +4,9 @@ namespace Quantum.Gates;
 
 /// <summary>
 /// Hadamard gate: creates (or undoes) equal superposition.
-/// H|0⟩ = (|0⟩ + |1⟩) / √2
-/// H|1⟩ = (|0⟩ - |1⟩) / √2
-/// H(α|0⟩ + β|1⟩) = ((α+β)/√2)|0⟩ + ((α-β)/√2)|1⟩
+/// H|0> = (|0> + |1>) / sqrt(2)
+/// H|1> = (|0> - |1>) / sqrt(2)
+/// H(alpha|0> + beta|1>) = ((alpha+beta)/sqrt(2))|0> + ((alpha-beta)/sqrt(2))|1>
 /// </summary>
 public sealed class Hadamard : IGate
 {
