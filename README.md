@@ -91,13 +91,13 @@ Shared scrollable popup (ELI5 or Help): mouse wheel, Up/Down (or J/K), PgUp/PgDn
 | O | Toggle auto-orbit |
 | Arrow keys | Look around |
 | F / HUD chip | Hide or show 2D HUD + hover tips (clean 3D view) |
-| `+` / `-` (or keypad) | Zoom 2D UI content (clamped 60%-200%); blit still fills the window |
-| Ctrl+0 | Reset UI content zoom to 100% |
+| `+` / `-` (or keypad) | Scale UI content (45%-200%). The HUD texture always stretches over the full window |
+| Ctrl+0 | Reset UI content scale to the default (65%) |
 | Hover 3D parts | Educational tooltips when HUD is on |
 | S | Screenshot |
 | Esc | Close popup if open, otherwise quit |
 
-HUD is drawn to a fixed `1024x576` RenderTexture and always stretched to fill the window (no letterbox margins). `+`/`-` zoom UI content inside that surface (toast shows the current zoom). Mouse hit-testing follows stretch + content zoom. With HUD hidden, a small `F show UI` hint stays in the corner.
+HUD is drawn into a design-resolution RenderTexture and that texture is always stretched over the whole window (no letterbox, no centered inset). Default content scale is 65% so the overlay starts smaller on a full monitor. `+`/`-` change the design resolution that gets stretched, so widgets look larger or smaller while staying pinned to the screen edges. Mouse hit-testing follows that stretch. With HUD hidden, a small `F show UI` hint stays in the corner.
 
 ### Optional capture
 

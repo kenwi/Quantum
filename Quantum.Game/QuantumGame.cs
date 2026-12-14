@@ -72,13 +72,7 @@ public sealed class QuantumGame : GameBase
                 System.Globalization.CultureInfo.InvariantCulture,
                 out float zoom))
         {
-            _ui.ResetZoom();
-            float delta = Math.Clamp(zoom, UiCanvas.MinZoom, UiCanvas.MaxZoom) - 1f;
-            if (MathF.Abs(delta) > 0.001f)
-            {
-                _ui.AdjustZoom(delta);
-            }
-
+            _ui.SetZoom(zoom);
             Context.Log.Info($"UI content zoom forced to {_ui.Zoom:0.00}");
         }
 

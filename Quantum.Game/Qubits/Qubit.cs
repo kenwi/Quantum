@@ -28,7 +28,21 @@ public sealed class Qubit : IQubit
         }
         else
         {
-            EnsureNormalizedOrThrow();
+            // Unitary gates are exact in algebra but a few ulps off in double.
+            // Snap that drift; reject states that are not already a unit vector.
+            double normSquared = Amplitude0.MagnitudeSquared + Amplitude1.MagnitudeSquared;
+            if (Math.Abs(normSquared - 1.0) <= 1e-8)
+            {
+                if (Math.Abs(normSquared - 1.0) > 1e-15)
+                {
+                    NormalizeInPlace();
+                }
+            }
+            else
+            {
+                throw new ArgumentException(
+                    $"Qubit amplitudes must satisfy |alpha|² + |beta|² = 1 (got {normSquared}).");
+            }
         }
     }
 
@@ -120,16 +134,6 @@ public sealed class Qubit : IQubit
         var norm = Math.Sqrt(normSquared);
         Amplitude0 /= norm;
         Amplitude1 /= norm;
-    }
-
-    private void EnsureNormalizedOrThrow()
-    {
-        var normSquared = Amplitude0.MagnitudeSquared + Amplitude1.MagnitudeSquared;
-        if (Math.Abs(normSquared - 1.0) > 1e-9)
-        {
-            throw new ArgumentException(
-                $"Qubit amplitudes must satisfy |alpha|² + |beta|² = 1 (got {normSquared}).");
-        }
     }
 
     public override string ToString() =>

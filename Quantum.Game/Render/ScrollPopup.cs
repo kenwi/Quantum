@@ -45,7 +45,7 @@ internal sealed class ScrollPopup
         "\n" +
         "UI and camera\n" +
         "  F / HUD chip   Hide or show 2D HUD + hover tips (clean 3D)\n" +
-        "  + / -   Zoom UI content (60%-200%; blit fills window)    Ctrl+0   Reset zoom\n" +
+        "  + / -   Scale UI content (45%-200%; texture still fills the window)    Ctrl+0   Reset to 65%\n" +
         "  O   Toggle auto-orbit    Arrows   Look around\n" +
         "  Hover 3D parts   Educational tips (when HUD is on)\n" +
         "  S   Screenshot";
