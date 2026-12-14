@@ -85,11 +85,13 @@ Auto-play shows a progress bar under the title. Stepping or editing always enter
 |-------|--------|
 | O | Toggle auto-orbit |
 | Arrow keys | Look around |
+| `+` / `-` (or keypad) | Zoom 2D UI up/down (Fit scale multiplier, clamped 60%-200%) |
+| Ctrl+0 | Reset UI zoom to 100% |
 | Hover 3D parts | Educational tooltips (sphere, axes, state vector, Born columns, gates) |
 | S | Screenshot |
 | Esc | Quit |
 
-HUD is drawn to a fixed `1024x576` RenderTexture and Fit-scaled to the window so text stays readable across resolutions.
+HUD is drawn to a fixed `1024x576` RenderTexture and Fit-scaled to the window. `+`/`-` multiply that Fit scale (toast shows the current zoom). Mouse hit-testing follows the zoomed layout.
 
 ### Optional capture
 

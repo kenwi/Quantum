@@ -15,7 +15,9 @@ internal static class Hud
         float fps,
         HoverTarget? hover,
         Vector2 uiMouse,
-        ControlPanel controls)
+        ControlPanel controls,
+        float uiZoom,
+        float scaleToastSeconds)
     {
         int width = UiCanvas.DesignWidth;
         int height = UiCanvas.DesignHeight;
@@ -52,16 +54,40 @@ internal static class Hud
         }
 
         Raylib.DrawText(
-            "SPACE pause/play   [/] or N/P step   1-9 jump   Tab select wire   drag sliders   X/H/M gates   R reset tour   Esc quit",
+            "SPACE pause/play   [/] or N/P step   +/- UI zoom   Tab wire   sliders   X/H/M   R reset   Esc quit",
             28,
             height - 28,
             16,
             Palette.Dim);
 
+        if (scaleToastSeconds > 0f)
+        {
+            DrawScaleToast(uiZoom, scaleToastSeconds, width, height);
+        }
+
         DrawQubitLegend(scene, width);
         controls.Draw(scene);
         DrawHoverTooltip(hover, width, height, uiMouse);
         DrawMouseMarker(uiMouse, hover is not null);
+    }
+
+    private static void DrawScaleToast(float uiZoom, float secondsLeft, int width, int height)
+    {
+        float alpha = Math.Clamp(secondsLeft / 0.35f, 0f, 1f);
+        string text = $"UI scale {uiZoom * 100f:0}%";
+        int size = 28;
+        int tw = Raylib.MeasureText(text, size);
+        int boxW = tw + 36;
+        int boxH = 48;
+        int x = (width - boxW) / 2;
+        int y = height / 2 - 24;
+
+        var bg = new Color(18, 22, 32, (int)(220 * alpha));
+        var fg = new Color(255, 230, 160, (int)(255 * alpha));
+        var edge = new Color(120, 220, 180, (int)(255 * alpha));
+        Raylib.DrawRectangle(x, y, boxW, boxH, bg);
+        Raylib.DrawRectangleLines(x, y, boxW, boxH, edge);
+        Raylib.DrawText(text, x + 18, y + 10, size, fg);
     }
 
     private static void DrawHoverTooltip(HoverTarget? hover, int width, int height, Vector2 uiMouse)

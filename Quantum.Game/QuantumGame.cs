@@ -22,6 +22,7 @@ public sealed class QuantumGame : GameBase
     private float _screenshotTimer = -1f;
     private bool _quitAfterScreenshot;
     private string? _screenshotPath;
+    private float _uiScaleToast;
 
     protected override void OnInitialize()
     {
@@ -78,10 +79,16 @@ public sealed class QuantumGame : GameBase
 
         HandleTourKeys();
         HandleEditKeys();
+        HandleUiZoomKeys();
 
         if (Raylib.IsKeyPressed(KeyboardKey.S))
         {
             CaptureScreenshot(DefaultScreenshotPath());
+        }
+
+        if (_uiScaleToast > 0f)
+        {
+            _uiScaleToast = Math.Max(0f, _uiScaleToast - deltaTime);
         }
 
         _tour.Update(deltaTime);
@@ -114,7 +121,14 @@ public sealed class QuantumGame : GameBase
         _visualizer.Draw(scene);
 
         _ui.Begin();
-        Hud.Draw(scene, (float)Context.Diagnostics.Fps, _visualizer.Hover, uiMouse, _controls);
+        Hud.Draw(
+            scene,
+            (float)Context.Diagnostics.Fps,
+            _visualizer.Hover,
+            uiMouse,
+            _controls,
+            _ui.Zoom,
+            _uiScaleToast);
         _ui.EndAndBlit();
 
         Raylib.EndDrawing();
@@ -156,20 +170,54 @@ public sealed class QuantumGame : GameBase
             _tour.ReloadStep();
         }
 
-        // Jump to example 1..9 (0 -> 10th if present).
-        for (int digit = 0; digit <= 9; digit++)
+        // Jump to example 1..9 (0 -> 10th if present). Skip when Ctrl is held (UI zoom reset).
+        bool ctrl = Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl);
+        if (!ctrl)
         {
-            KeyboardKey key = KeyboardKey.Zero + digit;
-            if (!Raylib.IsKeyPressed(key))
+            for (int digit = 0; digit <= 9; digit++)
             {
-                continue;
-            }
+                KeyboardKey key = KeyboardKey.Zero + digit;
+                if (!Raylib.IsKeyPressed(key))
+                {
+                    continue;
+                }
 
-            int target = digit == 0 ? 9 : digit - 1;
-            if (target < _tour.Count)
-            {
-                _tour.JumpTo(target);
+                int target = digit == 0 ? 9 : digit - 1;
+                if (target < _tour.Count)
+                {
+                    _tour.JumpTo(target);
+                }
             }
+        }
+    }
+
+    private void HandleUiZoomKeys()
+    {
+        bool plus =
+            Raylib.IsKeyPressed(KeyboardKey.Equal) ||
+            Raylib.IsKeyPressed(KeyboardKey.KpAdd);
+        bool minus =
+            Raylib.IsKeyPressed(KeyboardKey.Minus) ||
+            Raylib.IsKeyPressed(KeyboardKey.KpSubtract);
+        bool reset =
+            Raylib.IsKeyPressed(KeyboardKey.Zero) &&
+            (Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl));
+
+        if (plus && _ui.AdjustZoom(UiCanvas.ZoomStep))
+        {
+            _uiScaleToast = 1.6f;
+            Context.Log.Info($"UI zoom {_ui.Zoom:0.00} (fit {_ui.FitScale:0.00} -> scale {_ui.Scale:0.00})");
+        }
+        else if (minus && _ui.AdjustZoom(-UiCanvas.ZoomStep))
+        {
+            _uiScaleToast = 1.6f;
+            Context.Log.Info($"UI zoom {_ui.Zoom:0.00} (fit {_ui.FitScale:0.00} -> scale {_ui.Scale:0.00})");
+        }
+        else if (reset)
+        {
+            _ui.ResetZoom();
+            _uiScaleToast = 1.6f;
+            Context.Log.Info("UI zoom reset to 1.00");
         }
     }
 

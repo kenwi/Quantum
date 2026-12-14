@@ -6,6 +6,7 @@ namespace Quantum.Render;
 /// <summary>
 /// Fixed design-resolution UI surface. All HUD draws into a RenderTexture, then the texture
 /// is Fit-scaled to the window (Rayforge Fit idea + DoomFire DrawTexturePro blit with Y flip).
+/// Users can multiply that Fit scale with +/- (clamped zoom).
 /// </summary>
 public sealed class UiCanvas : IDisposable
 {
@@ -13,12 +14,26 @@ public sealed class UiCanvas : IDisposable
     public const int DesignWidth = 1024;
     public const int DesignHeight = 576;
 
+    public const float MinZoom = 0.60f;
+    public const float MaxZoom = 2.00f;
+    public const float ZoomStep = 0.10f;
+
     private RenderTexture2D _target;
     private bool _ready;
+    private float _fitScale = 1f;
     private float _scale = 1f;
+    private float _zoom = 1f;
     private Vector2 _offset;
 
+    /// <summary>User zoom multiplier applied on top of window Fit (1 = default).</summary>
+    public float Zoom => _zoom;
+
+    /// <summary>Fit scale before user zoom.</summary>
+    public float FitScale => _fitScale;
+
+    /// <summary>Effective blit scale (Fit * Zoom).</summary>
     public float Scale => _scale;
+
     public Vector2 Offset => _offset;
 
     public void Ensure()
@@ -31,6 +46,32 @@ public sealed class UiCanvas : IDisposable
         _target = Raylib.LoadRenderTexture(DesignWidth, DesignHeight);
         Raylib.SetTextureFilter(_target.Texture, TextureFilter.Bilinear);
         _ready = true;
+    }
+
+    /// <summary>
+    /// Nudge user zoom by <paramref name="delta"/> (typically +/- <see cref="ZoomStep"/>).
+    /// Returns true when the clamped value changed.
+    /// </summary>
+    public bool AdjustZoom(float delta)
+    {
+        float next = Math.Clamp(_zoom + delta, MinZoom, MaxZoom);
+        // Snap tiny float noise to hundredths for stable HUD text.
+        next = MathF.Round(next * 100f) / 100f;
+        next = Math.Clamp(next, MinZoom, MaxZoom);
+        if (MathF.Abs(next - _zoom) < 0.001f)
+        {
+            return false;
+        }
+
+        _zoom = next;
+        UpdateLayout();
+        return true;
+    }
+
+    public void ResetZoom()
+    {
+        _zoom = 1f;
+        UpdateLayout();
     }
 
     public void Begin()
@@ -80,7 +121,8 @@ public sealed class UiCanvas : IDisposable
     {
         int screenW = Raylib.GetScreenWidth();
         int screenH = Raylib.GetScreenHeight();
-        _scale = MathF.Min(screenW / (float)DesignWidth, screenH / (float)DesignHeight);
+        _fitScale = MathF.Min(screenW / (float)DesignWidth, screenH / (float)DesignHeight);
+        _scale = _fitScale * _zoom;
         _offset = new Vector2(
             (screenW - DesignWidth * _scale) * 0.5f,
             (screenH - DesignHeight * _scale) * 0.5f);
