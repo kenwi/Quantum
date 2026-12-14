@@ -5,12 +5,12 @@ namespace Quantum.Render;
 
 /// <summary>
 /// Fixed design-resolution UI surface. All HUD draws into a RenderTexture, then the texture
-/// is Fit-scaled to the window (Rayforge Fit idea + DoomFire DrawTexturePro blit with Y flip).
-/// Users can multiply that Fit scale with +/- (clamped zoom).
+/// is always stretched to fill the window (no letterbox margins).
+/// +/- zooms UI content inside the design RT (Camera2D around center), not the blit rect.
 /// </summary>
 public sealed class UiCanvas : IDisposable
 {
-    // Smaller than a typical window so Fit-scale enlarges HUD text on common displays.
+    // Design surface; blit stretches this to the full window.
     public const int DesignWidth = 1024;
     public const int DesignHeight = 576;
 
@@ -20,21 +20,22 @@ public sealed class UiCanvas : IDisposable
 
     private RenderTexture2D _target;
     private bool _ready;
-    private float _fitScale = 1f;
-    private float _scale = 1f;
+    private float _scaleX = 1f;
+    private float _scaleY = 1f;
     private float _zoom = 1f;
-    private Vector2 _offset;
+    private bool _mode2D;
 
-    /// <summary>User zoom multiplier applied on top of window Fit (1 = default).</summary>
+    /// <summary>User content zoom (1 = default). Clamped; changed with +/-.</summary>
     public float Zoom => _zoom;
 
-    /// <summary>Fit scale before user zoom.</summary>
-    public float FitScale => _fitScale;
+    /// <summary>Uniform reference scale (min of X/Y stretch) for logs/HUD.</summary>
+    public float FitScale => MathF.Min(_scaleX, _scaleY);
 
-    /// <summary>Effective blit scale (Fit * Zoom).</summary>
-    public float Scale => _scale;
+    /// <summary>Effective content scale relative to design pixels after stretch (uses min axis).</summary>
+    public float Scale => FitScale * _zoom;
 
-    public Vector2 Offset => _offset;
+    /// <summary>Blit always covers the window; offset is zero.</summary>
+    public Vector2 Offset => Vector2.Zero;
 
     public void Ensure()
     {
@@ -49,7 +50,7 @@ public sealed class UiCanvas : IDisposable
     }
 
     /// <summary>
-    /// Nudge user zoom by <paramref name="delta"/> (typically +/- <see cref="ZoomStep"/>).
+    /// Nudge user content zoom by <paramref name="delta"/> (typically +/- <see cref="ZoomStep"/>).
     /// Returns true when the clamped value changed.
     /// </summary>
     public bool AdjustZoom(float delta)
@@ -80,30 +81,58 @@ public sealed class UiCanvas : IDisposable
         UpdateLayout();
         Raylib.BeginTextureMode(_target);
         Raylib.ClearBackground(new Color(0, 0, 0, 0));
+
+        // Zoom content around the design center; edges clip inside the RT when zoomed in.
+        var camera = new Camera2D
+        {
+            Target = new Vector2(DesignWidth * 0.5f, DesignHeight * 0.5f),
+            Offset = new Vector2(DesignWidth * 0.5f, DesignHeight * 0.5f),
+            Rotation = 0f,
+            Zoom = _zoom,
+        };
+        Raylib.BeginMode2D(camera);
+        _mode2D = true;
     }
 
     public void EndAndBlit()
     {
+        if (_mode2D)
+        {
+            Raylib.EndMode2D();
+            _mode2D = false;
+        }
+
         Raylib.EndTextureMode();
 
+        int screenW = Raylib.GetScreenWidth();
+        int screenH = Raylib.GetScreenHeight();
+
         // OpenGL RTs are upside-down in raylib; flip via negative source height (DoomFire pattern).
+        // Dest always fills the window - stretch, no letterboxing.
         var source = new Rectangle(0, 0, _target.Texture.Width, -_target.Texture.Height);
-        var dest = new Rectangle(_offset.X, _offset.Y, DesignWidth * _scale, DesignHeight * _scale);
+        var dest = new Rectangle(0, 0, screenW, screenH);
         Raylib.DrawTexturePro(_target.Texture, source, dest, Vector2.Zero, 0f, Color.White);
     }
 
-    /// <summary>Map window mouse pixels into design-resolution UI coordinates.</summary>
+    /// <summary>Map window mouse pixels into design-resolution UI coordinates (undo stretch + content zoom).</summary>
     public Vector2 ScreenToUi(Vector2 screen)
     {
         UpdateLayout();
-        if (_scale <= 0f)
+        if (_scaleX <= 0f || _scaleY <= 0f || _zoom <= 0f)
         {
             return screen;
         }
 
+        // Window -> design RT (non-uniform stretch).
+        float designX = screen.X / _scaleX;
+        float designY = screen.Y / _scaleY;
+
+        // Undo Camera2D zoom around design center.
+        float cx = DesignWidth * 0.5f;
+        float cy = DesignHeight * 0.5f;
         return new Vector2(
-            (screen.X - _offset.X) / _scale,
-            (screen.Y - _offset.Y) / _scale);
+            (designX - cx) / _zoom + cx,
+            (designY - cy) / _zoom + cy);
     }
 
     public void Dispose()
@@ -113,18 +142,21 @@ public sealed class UiCanvas : IDisposable
             return;
         }
 
+        if (_mode2D)
+        {
+            Raylib.EndMode2D();
+            _mode2D = false;
+        }
+
         Raylib.UnloadRenderTexture(_target);
         _ready = false;
     }
 
     private void UpdateLayout()
     {
-        int screenW = Raylib.GetScreenWidth();
-        int screenH = Raylib.GetScreenHeight();
-        _fitScale = MathF.Min(screenW / (float)DesignWidth, screenH / (float)DesignHeight);
-        _scale = _fitScale * _zoom;
-        _offset = new Vector2(
-            (screenW - DesignWidth * _scale) * 0.5f,
-            (screenH - DesignHeight * _scale) * 0.5f);
+        int screenW = Math.Max(1, Raylib.GetScreenWidth());
+        int screenH = Math.Max(1, Raylib.GetScreenHeight());
+        _scaleX = screenW / (float)DesignWidth;
+        _scaleY = screenH / (float)DesignHeight;
     }
 }

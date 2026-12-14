@@ -91,21 +91,25 @@ Shared scrollable popup (ELI5 or Help): mouse wheel, Up/Down (or J/K), PgUp/PgDn
 | O | Toggle auto-orbit |
 | Arrow keys | Look around |
 | F / HUD chip | Hide or show 2D HUD + hover tips (clean 3D view) |
-| `+` / `-` (or keypad) | Zoom 2D UI up/down (Fit scale multiplier, clamped 60%-200%) |
-| Ctrl+0 | Reset UI zoom to 100% |
+| `+` / `-` (or keypad) | Zoom 2D UI content (clamped 60%-200%); blit still fills the window |
+| Ctrl+0 | Reset UI content zoom to 100% |
 | Hover 3D parts | Educational tooltips when HUD is on |
 | S | Screenshot |
 | Esc | Close popup if open, otherwise quit |
 
-HUD is drawn to a fixed `1024x576` RenderTexture and Fit-scaled to the window. `+`/`-` multiply that Fit scale (toast shows the current zoom). Mouse hit-testing follows the zoomed layout. With HUD hidden, a small `F show UI` hint stays in the corner.
+HUD is drawn to a fixed `1024x576` RenderTexture and always stretched to fill the window (no letterbox margins). `+`/`-` zoom UI content inside that surface (toast shows the current zoom). Mouse hit-testing follows stretch + content zoom. With HUD hidden, a small `F show UI` hint stays in the corner.
 
 ### Optional capture
+
+`QUANTUM_SCREENSHOT` (and `QUANTUM_FULLSCREEN=1`) open the desktop host in **fullscreen** so the frame matches a full monitor. On a tiling WM a normal window is often only half the display.
 
 ```bash
 QUANTUM_SCREENSHOT=/tmp/quantum.png QUANTUM_AUTO_QUIT=1 QUANTUM_START_STEP=3 \
   QUANTUM_FORCE_HOVER=StateVector \
   dotnet run --project Quantum.Desktop -c Release
 ```
+
+Optional: `QUANTUM_UI_ZOOM=0.6` forces content zoom for UI scale checks (blit still fills the window).
 
 ## Deploy (web)
 

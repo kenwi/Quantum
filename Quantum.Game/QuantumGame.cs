@@ -65,6 +65,34 @@ public sealed class QuantumGame : GameBase
         {
             _visualizer.ForceHoverKind = forceHover;
         }
+
+        if (float.TryParse(
+                Environment.GetEnvironmentVariable("QUANTUM_UI_ZOOM"),
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out float zoom))
+        {
+            _ui.ResetZoom();
+            float delta = Math.Clamp(zoom, UiCanvas.MinZoom, UiCanvas.MaxZoom) - 1f;
+            if (MathF.Abs(delta) > 0.001f)
+            {
+                _ui.AdjustZoom(delta);
+            }
+
+            Context.Log.Info($"UI content zoom forced to {_ui.Zoom:0.00}");
+        }
+
+        // Screenshot / QUANTUM_FULLSCREEN should already be exclusive fullscreen from Program.cs.
+        // If the WM ignored the flag, force it so media still covers the monitor.
+        bool wantFullscreen =
+            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("QUANTUM_SCREENSHOT")) ||
+            string.Equals(Environment.GetEnvironmentVariable("QUANTUM_FULLSCREEN"), "1", StringComparison.OrdinalIgnoreCase);
+        if (wantFullscreen && !Raylib.IsWindowFullscreen())
+        {
+            Raylib.ToggleFullscreen();
+            Context.Log.Info(
+                $"Forced fullscreen for capture ({Raylib.GetScreenWidth()}x{Raylib.GetScreenHeight()})");
+        }
     }
 
     public override void Update(float deltaTime)
@@ -237,12 +265,12 @@ public sealed class QuantumGame : GameBase
         if (plus && _ui.AdjustZoom(UiCanvas.ZoomStep))
         {
             _uiScaleToast = 1.6f;
-            Context.Log.Info($"UI zoom {_ui.Zoom:0.00} (fit {_ui.FitScale:0.00} -> scale {_ui.Scale:0.00})");
+            Context.Log.Info($"UI content zoom {_ui.Zoom:0.00} (stretch min {_ui.FitScale:0.00})");
         }
         else if (minus && _ui.AdjustZoom(-UiCanvas.ZoomStep))
         {
             _uiScaleToast = 1.6f;
-            Context.Log.Info($"UI zoom {_ui.Zoom:0.00} (fit {_ui.FitScale:0.00} -> scale {_ui.Scale:0.00})");
+            Context.Log.Info($"UI content zoom {_ui.Zoom:0.00} (stretch min {_ui.FitScale:0.00})");
         }
         else if (reset)
         {
@@ -300,34 +328,29 @@ public sealed class QuantumGame : GameBase
     {
         try
         {
-            string fileName = Path.GetFileName(path);
-            if (string.IsNullOrWhiteSpace(fileName))
-            {
-                fileName = "quantum-viz.png";
-            }
-
-            string localPath = Path.Combine(Directory.GetCurrentDirectory(), fileName);
-            Raylib.TakeScreenshot(fileName);
-
             string? dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir))
             {
                 Directory.CreateDirectory(dir);
             }
 
-            if (File.Exists(localPath))
+            // LoadImageFromScreen reads the GL backbuffer at the real window size.
+            // TakeScreenshot on this host often grabbed the wrong region/size.
+            Image image = Raylib.LoadImageFromScreen();
+            try
             {
-                File.Copy(localPath, path, overwrite: true);
-                if (!string.Equals(localPath, path, StringComparison.Ordinal))
+                if (!Raylib.ExportImage(image, path))
                 {
-                    File.Delete(localPath);
+                    Context.Log.Warn($"Screenshot export failed: {path}");
+                    return;
                 }
 
-                Context.Log.Info($"Screenshot written: {path}");
+                Context.Log.Info(
+                    $"Screenshot written: {path} ({image.Width}x{image.Height})");
             }
-            else
+            finally
             {
-                Context.Log.Warn($"Screenshot file missing after capture: {localPath}");
+                Raylib.UnloadImage(image);
             }
         }
         catch (Exception ex)
