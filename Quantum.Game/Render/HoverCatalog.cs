@@ -12,11 +12,9 @@ internal static class HoverCatalog
     public static List<HoverTarget> Build(
         SceneState scene,
         float sphereRadius,
-        float slotSpacing,
-        out string? gateName)
+        float slotSpacing)
     {
         var targets = new List<HoverTarget>(32);
-        gateName = InferGate(scene);
 
         targets.Add(new HoverTarget(
             HoverKind.Grid,
@@ -56,7 +54,7 @@ internal static class HoverCatalog
             targets.Add(new HoverTarget(
                 HoverKind.BlochSphere,
                 "Bloch sphere",
-                "Unit ball of pure qubit states. Poles are computational basis; equator is equal superposition. Drawn from live amplitudes.",
+                "The surface of the ball. Sure states sit on it: up is sure 0, down is sure 1, the equator is fifty-fifty. Mixed states would sit inside, and this view does not draw them.",
                 center,
                 sphereRadius,
                 Priority: 2));
@@ -72,7 +70,7 @@ internal static class HoverCatalog
             targets.Add(new HoverTarget(
                 HoverKind.AxisY,
                 "Bloch +Y axis",
-                "Imaginary coherence axis (world Z here). Relative phase rotates the vector around Z toward +/-Y.",
+                "The green axis, toward you or away from you. The phi slider walks the arrow from the red axis toward this one. Up and down stay the blue axis.",
                 center + new Vector3(0f, 0f, axis),
                 0.14f,
                 Priority: 4));
@@ -105,55 +103,67 @@ internal static class HoverCatalog
             targets.Add(new HoverTarget(
                 HoverKind.StateVector,
                 "State vector",
-                $"Bloch tip of the live state. x=2 Re(alpha* beta), y=2 Im(alpha* beta), z=P0-P1. Now ~ ({view.Bloch.X:0.00}, {view.Bloch.Y:0.00}, {view.Bloch.Z:0.00}).",
+                $"Tip of the live arrow. x and y use alpha-conjugate times beta (flip alpha's imaginary sign, then multiply by beta). z is P(0) minus P(1): up when 0 is likelier. Now about ({view.Bloch.X:0.00}, {view.Bloch.Y:0.00}, {view.Bloch.Z:0.00}).",
                 tip,
                 0.22f,
                 Priority: 6));
 
-            Vector3 ampOrigin = slot + new Vector3(1.55f, 0f, 0f);
+            Vector3 ampOrigin = slot + QubitLayout.ColumnOffset;
             const float maxHeight = 2.1f;
             float h0 = Math.Max((float)view.Probability0 * maxHeight, 0.12f);
             float h1 = Math.Max((float)view.Probability1 * maxHeight, 0.12f);
 
+            string phase0 = view.Probability0 > 1e-4
+                ? "Phase ring above shows arg(alpha)."
+                : "No phase ring: alpha is zero, so arg(alpha) is undefined.";
             targets.Add(new HoverTarget(
                 HoverKind.BornColumn0,
                 "Born column P(0)",
-                $"Height is |alpha|^2 = probability of measuring 0. Current P(0)={view.Probability0:0.000}. Phase ring above shows arg(alpha).",
+                $"Height is |alpha|^2 = probability of measuring 0. Current P(0)={view.Probability0:0.000}. {phase0}",
                 ampOrigin + new Vector3(-0.22f, h0 * 0.5f, 0f),
                 0.28f,
                 Priority: 5));
 
+            string phase1 = view.Probability1 > 1e-4
+                ? "Phase ring above shows arg(beta)."
+                : "No phase ring: beta is zero, so arg(beta) is undefined.";
             targets.Add(new HoverTarget(
                 HoverKind.BornColumn1,
                 "Born column P(1)",
-                $"Height is |beta|^2 = probability of measuring 1. Current P(1)={view.Probability1:0.000}. Phase ring above shows arg(beta).",
+                $"Height is |beta|^2 = probability of measuring 1. Current P(1)={view.Probability1:0.000}. {phase1}",
                 ampOrigin + new Vector3(0.22f, h1 * 0.5f, 0f),
                 0.28f,
                 Priority: 5));
 
+            if (view.Probability0 > 1e-4)
+            {
             targets.Add(new HoverTarget(
                 HoverKind.PhaseRing0,
                 "Phase of alpha",
-                "Ring orientation is arg(alpha). Global phase is invisible on the Bloch sphere; relative phase moves the tip around Z.",
+                "The dot on the ring is the angle of this amplitude. If the column below is missing, ignore the ring: a zero amplitude has no angle. Twisting both amplitudes by the same amount does not move the arrow. Only the difference between them does.",
                 ampOrigin + new Vector3(-0.22f, Math.Max(h0, 0.08f) + 0.18f, 0f),
                 0.18f,
                 Priority: 5));
+            }
 
+            if (view.Probability1 > 1e-4)
+            {
             targets.Add(new HoverTarget(
                 HoverKind.PhaseRing1,
                 "Phase of beta",
-                "Ring orientation is arg(beta). A relative minus sign (as in H|1>) flips the vector to -X.",
+                "The dot on the ring is the angle of this amplitude. If the column below is missing, ignore the ring: a zero amplitude has no angle. Twisting both amplitudes by the same amount does not move the arrow. Only the difference between them does.",
                 ampOrigin + new Vector3(0.22f, Math.Max(h1, 0.08f) + 0.18f, 0f),
                 0.18f,
                 Priority: 5));
+            }
 
-            if (gateName is not null)
+            if (!string.IsNullOrEmpty(view.GateBadge))
             {
                 Vector3 chip = center + new Vector3(0f, sphereRadius + 0.55f, 0f);
                 targets.Add(new HoverTarget(
                     HoverKind.GateChip,
-                    GateTitle(gateName),
-                    GateBody(gateName),
+                    GateTitle(view.GateBadge),
+                    GateBody(view.GateBadge),
                     chip,
                     0.28f,
                     Priority: 7));
@@ -161,32 +171,6 @@ internal static class HoverCatalog
         }
 
         return targets;
-    }
-
-    private static string? InferGate(SceneState scene)
-    {
-        string hay = $"{scene.Title} {scene.Subtitle} {scene.Explanation}";
-        if (hay.Contains("Pauli-X", StringComparison.OrdinalIgnoreCase) ||
-            hay.Contains(" after X", StringComparison.Ordinal) ||
-            hay.Contains("Quantum NOT", StringComparison.OrdinalIgnoreCase))
-        {
-            return "X";
-        }
-
-        if (hay.Contains("Hadamard", StringComparison.OrdinalIgnoreCase) ||
-            hay.Contains("H|", StringComparison.Ordinal) ||
-            hay.Contains(" H ", StringComparison.Ordinal))
-        {
-            return "H";
-        }
-
-        if (hay.Contains("Measure", StringComparison.OrdinalIgnoreCase) ||
-            hay.Contains("Born", StringComparison.OrdinalIgnoreCase))
-        {
-            return "M";
-        }
-
-        return null;
     }
 
     private static string GateTitle(string gate) => gate switch
@@ -199,7 +183,7 @@ internal static class HoverCatalog
 
     private static string GateBody(string gate) => gate switch
     {
-        "X" => "Quantum NOT: swaps alpha and beta. On the Bloch sphere this is a 180-degree rotation about X, flipping |0> <-> |1>.",
+        "X" => "Swaps the two amplitudes. Sure 0 and sure 1 trade places, top and bottom. The turn is around the red axis, so the fifty-fifty arrow that lies on that axis stays where it is.",
         "H" => "Creates (or undoes) equal superposition. H|0>=|+>, H|1>=|->. H is its own inverse: H H = I.",
         "M" => "Computational-basis measurement. Outcome 0/1 with Born probabilities, then the state collapses to that pole.",
         _ => "Unitary or measurement acting on this qubit's amplitudes.",

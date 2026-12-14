@@ -121,7 +121,7 @@ Serve `artifacts/quantum/wwwroot` with a static server that sends `application/w
 
 ## What the examples show
 
-1. Pauli-X (quantum NOT) flips `|0>` to `|1>`.
+1. Pauli-X swaps `|0>` and `|1>`. On those sure states it matches a classical NOT. The fifty-fifty state `|+>` stays put.
 2. Hadamard creates equal superposition; measurement collapses with the Born rule.
-3. Hadamard twice returns the original state.
+3. Hadamard twice returns the start. On `|1>`, the middle step is `|->`: same fifty-fifty chances as `|+>`, with the arrow on the opposite side of the equator.
 4. A product-state register applies gates per wire and can measure each bit.

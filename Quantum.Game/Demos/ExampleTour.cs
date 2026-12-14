@@ -13,6 +13,7 @@ public sealed class ExampleTour
     private readonly List<ExampleStep> _steps;
     private readonly List<Qubit> _live = [];
     private readonly List<string> _labels = [];
+    private readonly List<string?> _badges = [];
     private int _index;
     private float _elapsed;
     private bool _paused;
@@ -159,16 +160,20 @@ public sealed class ExampleTour
         _active = (_active + delta + _live.Count) % _live.Count;
     }
 
-    public void GetActiveBloch(out double theta, out double phi)
+    public void GetActiveBloch(out double theta, out double phi) =>
+        GetActiveBloch(out theta, out phi, out _);
+
+    public void GetActiveBloch(out double theta, out double phi, out bool phiDefined)
     {
         if (_live.Count == 0)
         {
             theta = 0;
             phi = 0;
+            phiDefined = false;
             return;
         }
 
-        _live[_active].GetBlochAngles(out theta, out phi);
+        _live[_active].GetBlochAngles(out theta, out phi, out phiDefined);
     }
 
     public void SetActiveBloch(double theta, double phi)
@@ -179,6 +184,11 @@ public sealed class ExampleTour
         }
 
         _live[_active] = Qubit.FromBloch(theta, phi);
+        if (_active < _badges.Count)
+        {
+            _badges[_active] = null;
+        }
+
         _edited = true;
         _paused = true;
         _outcomeNote = "Live edit: Bloch angles -> amplitudes (normalized). 3D updates from state.";
@@ -192,7 +202,12 @@ public sealed class ExampleTour
 
     public void NudgePhi(double delta)
     {
-        GetActiveBloch(out double theta, out double phi);
+        GetActiveBloch(out double theta, out double phi, out bool phiDefined);
+        if (!phiDefined)
+        {
+            return;
+        }
+
         SetActiveBloch(theta, phi + delta);
     }
 
@@ -204,6 +219,16 @@ public sealed class ExampleTour
         }
 
         _live[_active] = gate.Apply(_live[_active]);
+        if (_active < _badges.Count)
+        {
+            _badges[_active] = gate switch
+            {
+                PauliX => "X",
+                Hadamard => "H",
+                _ => null,
+            };
+        }
+
         _edited = true;
         _paused = true;
         _outcomeNote = $"Applied {GateName(gate)} to {_labels[_active]}.";
@@ -217,6 +242,11 @@ public sealed class ExampleTour
         }
 
         int outcome = _live[_active].Measure();
+        if (_active < _badges.Count)
+        {
+            _badges[_active] = "M";
+        }
+
         _edited = true;
         _paused = true;
         _outcomeNote = $"Measured {_labels[_active]} -> {outcome}. State collapsed to |{outcome}>.";
@@ -246,10 +276,11 @@ public sealed class ExampleTour
             {
                 Label = i < _labels.Count ? _labels[i] : $"q[{i}]",
                 Qubit = _live[i],
+                GateBadge = i < _badges.Count ? _badges[i] : null,
             });
         }
 
-        GetActiveBloch(out double theta, out double phi);
+        GetActiveBloch(out double theta, out double phi, out bool phiDefined);
 
         return new SceneState
         {
@@ -269,6 +300,7 @@ public sealed class ExampleTour
             ActiveQubit = _active,
             Theta = theta,
             Phi = phi,
+            PhiDefined = phiDefined,
             HoldProgress = HoldProgress,
         };
     }
@@ -286,14 +318,16 @@ public sealed class ExampleTour
         Current.OnEnter?.Invoke();
     }
 
-    private void SetLive(params (string Label, Qubit Bit)[] qubits)
+    private void SetLive(params (string Label, Qubit Bit, string? Badge)[] qubits)
     {
         _live.Clear();
         _labels.Clear();
-        foreach ((string label, Qubit bit) in qubits)
+        _badges.Clear();
+        foreach ((string label, Qubit bit, string? badge) in qubits)
         {
             _labels.Add(label);
             _live.Add(bit.Clone());
+            _badges.Add(badge);
         }
 
         _active = 0;
@@ -313,38 +347,37 @@ public sealed class ExampleTour
             new ExampleStep
             {
                 Title = "Basis |0>",
-                Subtitle = "Computational ground state",
-                Explanation = "alpha=1, beta=0. Bloch vector points to +Z. P(0)=1.",
+                Subtitle = "The sure 0 state",
+                Explanation = "alpha=1, beta=0. Arrow straight up (called +Z). P(0)=1.",
                 Eli5 =
-                    "Think of a coin that is definitely heads. A qubit can be |0> or |1>, like heads or tails.\n\n" +
-                    "Here it is 100% |0>. On the ball (Bloch sphere), the arrow points straight up.\n\n" +
+                    "A qubit can be a sure 0 or a sure 1, like a bit that is definitely 0 or definitely 1. " +
+                    "Here it is sure 0. The arrow on the sphere points straight up. The arrow stays on the surface.\n\n" +
                     "If you measure now, you always get 0. The tall blue column is that certainty.\n\n" +
-                    "Tip: drag the theta slider toward pi to tip the arrow down toward |1>.",
+                    "Drag the theta slider from the left (arrow up, sure 0) toward the right (arrow down, sure 1).",
                 HoldSeconds = 3.0f,
-                OnEnter = () => SetLive(("q0", Qubit.Zero)),
+                OnEnter = () => SetLive(("q0", Qubit.Zero, null)),
             },
             new ExampleStep
             {
                 Title = "Basis |1>",
-                Subtitle = "Excited computational state",
-                Explanation = "alpha=0, beta=1. Bloch vector points to -Z. P(1)=1.",
+                Subtitle = "The sure 1 state",
+                Explanation = "alpha=0, beta=1. Arrow straight down. P(1)=1.",
                 Eli5 =
-                    "Same coin idea, but now it is definitely tails (|1>). The arrow points straight down. " +
-                    "Measure and you always get 1. Nothing mysterious yet - just the other sure answer.",
+                    "Same idea, now sure 1. The arrow points straight down. Measure and you always get 1.",
                 HoldSeconds = 3.0f,
-                OnEnter = () => SetLive(("q0", Qubit.One)),
+                OnEnter = () => SetLive(("q0", Qubit.One, null)),
             },
             new ExampleStep
             {
                 Title = "1) Pauli-X on |0>",
                 Subtitle = "Quantum NOT",
-                Explanation = "X swaps alpha <-> beta, so |0> becomes |1>. Same idea as a classical bit flip.",
+                Explanation = "X swaps the two amplitudes. Sure 0 and sure 1 trade places.",
                 Eli5 =
-                    "Pauli-X is the quantum NOT. It flips |0> into |1> (and |1> into |0>), like flipping a classical bit. " +
-                    "Watch the arrow jump from the top of the sphere to the bottom. " +
-                    "Press X yourself in the tweak panel to flip again.",
+                    "This picture is already the result: sure 1, arrow down. Press the X button and the arrow goes up to sure 0. " +
+                    "Press X again and it comes back down. That swap is the whole effect on a sure 0 or a sure 1. " +
+                    "On the fifty-fifty state that points along the red axis, X leaves the arrow where it is.",
                 HoldSeconds = 3.6f,
-                OnEnter = () => SetLive(("after X", Qubit.Zero.Apply(PauliX.Instance))),
+                OnEnter = () => SetLive(("after X", Qubit.Zero.Apply(PauliX.Instance), "X")),
             },
             new ExampleStep
             {
@@ -352,45 +385,48 @@ public sealed class ExampleTour
                 Subtitle = "Equal superposition",
                 Explanation = "H|0> = (|0>+|1>)/sqrt(2). Bloch vector on +X. Born: P(0)=P(1)=1/2.",
                 Eli5 =
-                    "Hadamard is the 'maybe' button. From a sure |0>, it makes a fair mix of |0> and |1>.\n\n" +
-                    "The arrow moves to the equator. Both probability columns are equal height - " +
-                    "fifty-fifty if you measure.\n\n" +
-                    "It is not that the bit is secretly 0 or 1 already in a classical way; " +
-                    "the math carries both until you look.\n\n" +
-                    "Try the H gate button twice after Reload: Hadamard twice brings you home. " +
-                    "While the mix is live, drag phi to spin the tip around the equator without changing the column heights.",
+                    "Hadamard turns sure 0 into a fair mix of 0 and 1. The arrow lies on the equator. " +
+                    "The two columns are the same height, so a measurement is fifty-fifty. " +
+                    "Both chances are really in the state. The sphere is not hiding a finished 0 or 1. " +
+                    "Only the M button picks one and replaces the mix with that sure state. " +
+                    "Reload starts you on the equator. Press the H button once and the arrow goes straight up, back to sure 0. " +
+                    "Press H again and you return to this fifty-fifty picture. Use the on-screen H button. The H key opens Help.\n\n" +
+                    "While the mix is live, drag phi to spin the tip around the equator without changing the column heights. " +
+                    "Phi does this only away from the poles. If the arrow is straight up or straight down, phi has nothing to spin.",
                 HoldSeconds = 4.0f,
-                OnEnter = () => SetLive(("H|0>", Qubit.Zero.Apply(Hadamard.Instance))),
+                OnEnter = () => SetLive(("H|0>", Qubit.Zero.Apply(Hadamard.Instance), "H")),
             },
             new ExampleStep
             {
                 Title = "2) Measurement",
                 Subtitle = "Born rule collapse",
-                Explanation = "A measure collapses amplitudes to a basis state. Outcome is random with |alpha|^2, |beta|^2.",
+                Explanation = "Frozen draw: result 1, arrow down. Before that, both chances were 1/2.",
                 Eli5 =
-                    "Measurement is asking the coin to pick an answer. While it was in a mix, each outcome had a chance " +
-                    "(|amplitude|^2). After you measure, the mix is gone - the state snaps to pure |0> or |1>. " +
-                    "That snap is called collapse. Press M to measure again after Reload.",
+                    "This slide already did the measurement, and this frozen draw came out 1. The mix is gone. " +
+                    "The arrow is down, and only the pink column is left. That snap is collapse. " +
+                    "Before the snap the two columns were equal, so 0 and 1 each had chance one half. " +
+                    "The chance is the square of the size of each amplitude, which is why the columns read 0.5 when the printed amplitudes look like 0.707. " +
+                    "Reload repeats this same draw of 1. To roll for yourself, go back to the Hadamard slide and press M there.",
                 HoldSeconds = 4.2f,
                 OnEnter = () =>
                 {
                     var bit = Qubit.Zero.Apply(Hadamard.Instance);
-                    int outcome = bit.Measure(new Random(42));
-                    SetLive(("after measure", bit));
-                    _outcomeNote = $"Measured {outcome} (seed 42). State is now |{outcome}>.";
+                    bit.Measure(new Random(42));
+                    SetLive(("after measure", bit, "M"));
+                    _outcomeNote = "This run measured 1. The state is now sure 1. Seed 42 only means Reload will draw 1 again.";
                 },
             },
             new ExampleStep
             {
                 Title = "3) H then H on |1>",
                 Subtitle = "Hadamard is its own inverse",
-                Explanation = "Start |1> -> H -> |-> -> H -> |1> again. H is Hermitian and H H = I.",
+                Explanation = "Back at sure 1. One H reaches the far equator (next slide).",
                 Eli5 =
-                    "Do Hadamard twice and you get back where you started. It undoes itself - like putting on " +
-                    "and taking off the same pair of glasses. Starting from |1>, H then H lands on |1> again. " +
-                    "That is why people say H is its own inverse.",
+                    "Doing Hadamard twice puts the state back. This picture is that return: sure 1, arrow down, same as the sure-1 slide. " +
+                    "The middle step is next: one Hadamard on sure 1 points the arrow to the far side of the equator, still fifty-fifty. " +
+                    "Press H once here to see that middle. Press H again and the arrow comes back down.",
                 HoldSeconds = 4.0f,
-                OnEnter = () => SetLive(("H H|1>", Qubit.One.Apply(Hadamard.Instance).Apply(Hadamard.Instance))),
+                OnEnter = () => SetLive(("H H|1>", Qubit.One.Apply(Hadamard.Instance).Apply(Hadamard.Instance), null)),
             },
             new ExampleStep
             {
@@ -398,25 +434,27 @@ public sealed class ExampleTour
                 Subtitle = "After one H on |1>",
                 Explanation = "H|1> = (|0>-|1>)/sqrt(2). Bloch vector on -X. Relative phase matters.",
                 Eli5 =
-                    "This is still a fifty-fifty mix, but with a minus sign between the pieces (a phase). " +
-                    "Probabilities look the same as |+>, yet the arrow sits on the opposite side of the equator. " +
-                    "Phase is a 'twist' you do not see in the column heights, but it matters when gates interfere.",
+                    "Still fifty-fifty, same column heights as the mix that points the other way. " +
+                    "The new part is a minus sign, called a phase. You do not see it in the columns. " +
+                    "You see it as the arrow sitting on the opposite side of the equator. " +
+                    "Press H here and you land on sure 1. Press H on the mix that points along the red axis and you land on sure 0.",
                 HoldSeconds = 3.6f,
-                OnEnter = () => SetLive(("H|1>", Qubit.One.Apply(Hadamard.Instance))),
+                OnEnter = () => SetLive(("H|1>", Qubit.One.Apply(Hadamard.Instance), "H")),
             },
             new ExampleStep
             {
                 Title = "4) Two-qubit register",
                 Subtitle = "Product state (no entanglement yet)",
-                Explanation = "q0 = H|0>, q1 = X|0>. Each wire has its own Bloch sphere. Tab selects a wire to edit.",
+                Explanation = "q[0] is a fair mix. q[1] is sure 1. Tab picks which one you edit.",
                 Eli5 =
-                    "Two qubits side by side. Right now each has its own story (a product state) - not tangled together yet. " +
-                    "Left sphere is a coin in a fair mix; right sphere is a flipped bit sitting on |1>. " +
-                    "Tab picks which wire the sliders and gates edit.",
+                    "Two separate qubits. The one labeled q[0] is a fair mix: equal columns, arrow on the equator. " +
+                    "The one labeled q[1] is sure 1: arrow down, pink column only. " +
+                    "Tab picks which label the sliders and buttons edit. Editing one does not change the other. " +
+                    "They are not tangled together.",
                 HoldSeconds = 4.5f,
                 OnEnter = () => SetLive(
-                    ("q[0]", Qubit.Zero.Apply(Hadamard.Instance)),
-                    ("q[1]", Qubit.Zero.Apply(PauliX.Instance))),
+                    ("q[0]", Qubit.Zero.Apply(Hadamard.Instance), "H"),
+                    ("q[1]", Qubit.Zero.Apply(PauliX.Instance), "X")),
             },
             new ExampleStep
             {
@@ -424,9 +462,10 @@ public sealed class ExampleTour
                 Subtitle = "Independent Born draws",
                 Explanation = "MeasureAll collapses each product-state wire. Edit or re-measure with M.",
                 Eli5 =
-                    "We asked both coins for answers. Because they were independent, each collapses on its own. " +
-                    "You get a pair of bits. (Entanglement would couple them so measuring one affects the other - " +
-                    "that is not in this register yet.) Use Tab + M to re-measure one wire after Reload.",
+                    "q[0] was a fair mix, so its bit can be 0 or 1. q[1] was already sure 1, so its bit is 1 every time. " +
+                    "This frozen run shows the pair 0, 1. Reload repeats that pair. The wires still do not affect each other. " +
+                    "Entanglement, where measuring one changes the other, is not in this register. " +
+                    "To roll q[0] again: Tab to q[0], press H to rebuild the mix, then press M.",
                 HoldSeconds = 4.5f,
                 OnEnter = () =>
                 {
@@ -435,21 +474,22 @@ public sealed class ExampleTour
                     var rng = new Random(7);
                     int b0 = q0.Measure(rng);
                     int b1 = q1.Measure(rng);
-                    SetLive(("q[0]", q0), ("q[1]", q1));
-                    _outcomeNote = $"Measured bits: [{b0}, {b1}] (seed 7).";
+                    SetLive(("q[0]", q0, null), ("q[1]", q1, null));
+                    _outcomeNote = $"This run measured {b0} then {b1}. Seed 7 only means Reload repeats that pair.";
                 },
             },
             new ExampleStep
             {
                 Title = "|+> and |->",
                 Subtitle = "Phase on the equator",
-                Explanation = "Same probabilities, opposite X hemispheres. Tweak phi on each wire to see phase.",
+                Explanation = "Same chances. One arrow on red +X, the other on the opposite side.",
                 Eli5 =
                     "Two fair mixes that look identical if you only watch the probability columns. " +
                     "The difference is phase: one arrow on +X (|+>), one on -X (|->). " +
-                    "Drag the phi slider to spin that twist and watch the tip move around the equator.",
+                    "Tab selects which sphere you edit. Drag phi and that arrow walks around the equator. " +
+                    "The columns stay equal the whole way. The other sphere stays put until you Tab to it.",
                 HoldSeconds = 4.0f,
-                OnEnter = () => SetLive(("|+>", Qubit.Plus), ("|->", Qubit.Minus)),
+                OnEnter = () => SetLive(("|+>", Qubit.Plus, null), ("|->", Qubit.Minus, null)),
             },
         ];
     }

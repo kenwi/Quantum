@@ -60,8 +60,13 @@ internal sealed class ControlPanel
         if (_drag == DragKind.Phi && down)
         {
             WantsMouse = true;
+            tour.GetActiveBloch(out double theta, out _, out bool phiDefined);
+            if (!phiDefined)
+            {
+                return;
+            }
+
             float t = SliderValue(uiMouse.X, _phiTrack);
-            tour.GetActiveBloch(out double theta, out _);
             tour.SetActiveBloch(theta, t * Math.Tau - Math.PI);
             return;
         }
@@ -85,8 +90,13 @@ internal sealed class ControlPanel
         {
             _drag = DragKind.Phi;
             WantsMouse = true;
+            tour.GetActiveBloch(out double theta, out _, out bool phiDefined);
+            if (!phiDefined)
+            {
+                return;
+            }
+
             float t = SliderValue(uiMouse.X, _phiTrack);
-            tour.GetActiveBloch(out double theta, out _);
             tour.SetActiveBloch(theta, t * Math.Tau - Math.PI);
             return;
         }
@@ -177,11 +187,14 @@ internal sealed class ControlPanel
             (float)(scene.Theta / Math.PI),
             $"theta={scene.Theta:0.00}  P(0)~{p0:0.000}");
 
+        string phiValue = scene.PhiDefined
+            ? $"phi={scene.Phi:0.00}  (0 = red axis, track ends = opposite side)"
+            : "phi has no effect straight up or down";
         DrawSlider(
             _phiTrack,
-            "phi (phase)  relative arg(beta)",
-            (float)((scene.Phi + Math.PI) / Math.Tau),
-            $"phi={scene.Phi:0.00} rad");
+            "phi: spin the arrow around the equator (no effect straight up or down)",
+            scene.PhiDefined ? (float)((scene.Phi + Math.PI) / Math.Tau) : 0.5f,
+            phiValue);
 
         DrawButton(_btnX, "X");
         DrawButton(_btnH, "H");

@@ -17,7 +17,11 @@ public sealed class Qubit : IQubit
     public double Probability0 => Amplitude0.MagnitudeSquared;
     public double Probability1 => Amplitude1.MagnitudeSquared;
 
-    public Qubit(Complex amplitude0, Complex amplitude1, bool normalize = true)
+    /// <param name="normalize">
+    /// When true, divide by the norm. The default is false so <c>new Qubit(1, 1)</c> is rejected
+    /// instead of quietly becoming |+>. Use <see cref="Normalized"/> when that rescale is intended.
+    /// </param>
+    public Qubit(Complex amplitude0, Complex amplitude1, bool normalize = false)
     {
         Amplitude0 = amplitude0;
         Amplitude1 = amplitude1;
@@ -45,6 +49,10 @@ public sealed class Qubit : IQubit
             }
         }
     }
+
+    /// <summary>Divide by the norm on purpose. This is the explicit form of a rescaled state.</summary>
+    public static Qubit Normalized(Complex amplitude0, Complex amplitude1) =>
+        new(amplitude0, amplitude1, normalize: true);
 
     public static Qubit Zero => new(Complex.One, Complex.Zero, normalize: false);
     public static Qubit One => new(Complex.Zero, Complex.One, normalize: false);
@@ -82,25 +90,64 @@ public sealed class Qubit : IQubit
         double half = theta * 0.5;
         double c = Math.Cos(half);
         double s = Math.Sin(half);
+        // Poles have no azimuth. Snap the floating remnant so |1> does not keep a 1e-16 alpha.
+        const double poleSnap = 1e-12;
+        if (c < poleSnap)
+        {
+            c = 0;
+        }
+
+        if (s < poleSnap)
+        {
+            s = 0;
+        }
+
+        if (s == 0)
+        {
+            return new Qubit(Complex.One, Complex.Zero, normalize: false);
+        }
+
+        if (c == 0)
+        {
+            return new Qubit(Complex.Zero, Complex.One, normalize: false);
+        }
+
         return new Qubit(
             new Complex(c),
             new Complex(s * Math.Cos(phi), s * Math.Sin(phi)),
             normalize: false);
     }
 
-    /// <summary>Bloch polar angle theta in [0, pi] and azimuth phi in (-pi, pi].</summary>
-    public void GetBlochAngles(out double theta, out double phi)
+    /// <summary>
+    /// Bloch polar angle theta in [0, pi] and azimuth phi = arg(alpha* beta) in (-pi, pi].
+    /// phiDefined is false at the poles, where that argument is undefined.
+    /// -pi and +pi are the same ray; the reported value is +pi.
+    /// </summary>
+    public void GetBlochAngles(out double theta, out double phi, out bool phiDefined)
     {
         double z = Probability0 - Probability1;
         z = Math.Clamp(z, -1.0, 1.0);
         theta = Math.Acos(z);
 
-        // Relative phase from alpha* beta (global phase removed).
+        double sinTheta = Math.Sqrt(Math.Max(0.0, 1.0 - z * z));
+        if (sinTheta < 1e-8)
+        {
+            phi = 0;
+            phiDefined = false;
+            return;
+        }
+
         Complex a = Amplitude0;
         Complex b = Amplitude1;
         double xr = a.Real * b.Real + a.Imaginary * b.Imaginary;
         double yr = a.Real * b.Imaginary - a.Imaginary * b.Real;
         phi = Math.Atan2(yr, xr);
+        if (phi <= -Math.PI + 1e-8)
+        {
+            phi = Math.PI;
+        }
+
+        phiDefined = true;
     }
 
     /// <summary>

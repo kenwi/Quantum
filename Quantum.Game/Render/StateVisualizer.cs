@@ -11,16 +11,13 @@ namespace Quantum.Render;
 /// </summary>
 public sealed class StateVisualizer
 {
-    private const float SphereRadius = 1.05f;
-    private const float SlotSpacing = 3.6f;
-
     private float _orbitYaw = 38f;
     private float _orbitPitch = 28f;
-    private float _orbitDistance = 8.5f;
+    private float _orbitDistance = 10.2f;
     private bool _autoOrbit = true;
     private Camera3D _camera;
     private HoverTarget? _hover;
-    private string? _gateName;
+    private readonly List<(Vector3 World, string Badge)> _badgeLabels = [];
 
     /// <summary>When set (enum name), pick that kind for demos/screenshots without moving the mouse.</summary>
     public string? ForceHoverKind { get; set; }
@@ -41,7 +38,8 @@ public sealed class StateVisualizer
             }
         }
 
-        float targetDistance = 7.2f + Math.Max(0, qubitCount - 1) * 1.6f;
+        // Extra distance when a second sphere would otherwise crop the arrow and the column.
+        float targetDistance = 10.2f + Math.Max(0, qubitCount - 1) * 3.4f;
         _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
 
         if (Raylib.IsKeyDown(KeyboardKey.Left))
@@ -84,7 +82,7 @@ public sealed class StateVisualizer
             Projection = CameraProjection.Perspective,
         };
 
-        List<HoverTarget> targets = HoverCatalog.Build(scene, SphereRadius, SlotSpacing, out _gateName);
+        List<HoverTarget> targets = HoverCatalog.Build(scene, QubitLayout.SphereRadius, QubitLayout.SlotSpacing);
         if (!scene.ShowHud && string.IsNullOrWhiteSpace(ForceHoverKind))
         {
             // Clean 3D: no hover glow or tip picking.
@@ -122,14 +120,16 @@ public sealed class StateVisualizer
         Raylib.DrawGrid(16, 1f);
         DrawFloorRing(qubits.Count);
 
-        float originX = -0.5f * (qubits.Count - 1) * SlotSpacing;
+        _badgeLabels.Clear();
+        float originX = -0.5f * (qubits.Count - 1) * QubitLayout.SlotSpacing;
         for (int i = 0; i < qubits.Count; i++)
         {
-            Vector3 slot = new(originX + i * SlotSpacing, 0f, 0f);
-            DrawQubitSlot(qubits[i], slot, _gateName);
+            Vector3 slot = new(originX + i * QubitLayout.SlotSpacing, 0f, 0f);
+            DrawQubitSlot(qubits[i], slot);
         }
 
         Raylib.EndMode3D();
+        DrawBadgeLetters();
     }
 
     private static HoverTarget? Pick(List<HoverTarget> targets, Camera3D camera)
@@ -167,18 +167,34 @@ public sealed class StateVisualizer
         Raylib.DrawCircle3D(new Vector3(0f, 0.01f, 0f), radius, Vector3.UnitX, 90f, color);
     }
 
-    private void DrawQubitSlot(QubitView view, Vector3 origin, string? gateName)
+    private void DrawQubitSlot(QubitView view, Vector3 origin)
     {
         Vector3 center = origin + new Vector3(0f, 1.25f, 0f);
 
         DrawBlochSphere(center);
         DrawBlochAxes(center);
         DrawStateVector(center, view.Bloch);
-        DrawAmplitudeColumns(origin + new Vector3(1.55f, 0f, 0f), view);
+        DrawAmplitudeColumns(origin + QubitLayout.ColumnOffset, view);
 
-        if (gateName is not null)
+        if (!string.IsNullOrEmpty(view.GateBadge))
         {
-            DrawGateChip(center + new Vector3(0f, SphereRadius + 0.55f, 0f), gateName);
+            Vector3 chip = center + new Vector3(0f, QubitLayout.SphereRadius + 0.55f, 0f);
+            DrawGateChip(chip);
+            _badgeLabels.Add((chip, view.GateBadge));
+        }
+    }
+
+    private void DrawBadgeLetters()
+    {
+        foreach ((Vector3 world, string badge) in _badgeLabels)
+        {
+            Vector2 screen = Raylib.GetWorldToScreen(world, _camera);
+            int size = 28;
+            int tw = Raylib.MeasureText(badge, size);
+            int x = (int)screen.X - tw / 2;
+            int y = (int)screen.Y - size / 2;
+            Raylib.DrawRectangle(x - 6, y - 2, tw + 12, size + 4, new Color(16, 20, 30, 220));
+            Raylib.DrawText(badge, x, y, size, Palette.Title);
         }
     }
 
@@ -188,8 +204,8 @@ public sealed class StateVisualizer
         Color fill = hover ? new Color(90, 120, 170, 80) : Palette.Sphere;
         Color wire = hover ? Palette.Accent : Palette.SphereWire;
 
-        Raylib.DrawSphereEx(center, SphereRadius, 24, 24, fill);
-        Raylib.DrawSphereWires(center, SphereRadius, 16, 16, wire);
+        Raylib.DrawSphereEx(center, QubitLayout.SphereRadius, 24, 24, fill);
+        Raylib.DrawSphereWires(center, QubitLayout.SphereRadius, 16, 16, wire);
 
         DrawLatitude(center, 0f, Palette.Grid);
         DrawLongitude(center, 0f, Palette.Grid);
@@ -198,7 +214,7 @@ public sealed class StateVisualizer
 
     private void DrawBlochAxes(Vector3 center)
     {
-        float axis = SphereRadius + 0.18f;
+        float axis = QubitLayout.SphereRadius + 0.18f;
         Color x = IsHover(HoverKind.AxisX) ? Palette.StateGlow : Palette.AxisX;
         Color y = IsHover(HoverKind.AxisY) ? Palette.StateGlow : Palette.AxisY;
         Color z = IsHover(HoverKind.AxisZ) ? Palette.StateGlow : Palette.AxisZ;
@@ -218,7 +234,7 @@ public sealed class StateVisualizer
 
     private void DrawStateVector(Vector3 center, BlochVector bloch)
     {
-        Vector3 tip = center + bloch.AsVector3 * SphereRadius;
+        Vector3 tip = center + bloch.AsVector3 * QubitLayout.SphereRadius;
         bool hover = IsHover(HoverKind.StateVector);
         Color shaft = hover ? Palette.StateGlow : Palette.State;
         float tipRadius = hover ? 0.15f : 0.11f;
@@ -255,17 +271,25 @@ public sealed class StateVisualizer
             Raylib.DrawCubeWiresV(c1, new Vector3(width, h1, depth), Raylib.Fade(Color.White, 0.35f));
         }
 
-        DrawPhaseRing(
-            origin + new Vector3(-0.22f, Math.Max(h0, 0.08f) + 0.18f, 0f),
-            (float)view.Phase0,
-            IsHover(HoverKind.PhaseRing0) ? Palette.StateGlow : Palette.Amp0);
-        DrawPhaseRing(
-            origin + new Vector3(0.22f, Math.Max(h1, 0.08f) + 0.18f, 0f),
-            (float)view.Phase1,
-            IsHover(HoverKind.PhaseRing1) ? Palette.StateGlow : Palette.Amp1);
+        // A zero amplitude has no argument. Do not draw a ring at angle 0 for it.
+        if (view.Probability0 > 1e-4)
+        {
+            DrawPhaseRing(
+                origin + new Vector3(-0.22f, Math.Max(h0, 0.08f) + 0.18f, 0f),
+                (float)view.Phase0,
+                IsHover(HoverKind.PhaseRing0) ? Palette.StateGlow : Palette.Amp0);
+        }
+
+        if (view.Probability1 > 1e-4)
+        {
+            DrawPhaseRing(
+                origin + new Vector3(0.22f, Math.Max(h1, 0.08f) + 0.18f, 0f),
+                (float)view.Phase1,
+                IsHover(HoverKind.PhaseRing1) ? Palette.StateGlow : Palette.Amp1);
+        }
     }
 
-    private void DrawGateChip(Vector3 center, string gateName)
+    private void DrawGateChip(Vector3 center)
     {
         bool hover = IsHover(HoverKind.GateChip);
         Color fill = hover ? Palette.State : new Color(36, 44, 62, 240);
@@ -293,8 +317,8 @@ public sealed class StateVisualizer
     private static void DrawLatitude(Vector3 center, float degrees, Color color)
     {
         const int segments = 48;
-        float y = center.Y + SphereRadius * MathF.Sin(degrees * MathF.PI / 180f);
-        float r = SphereRadius * MathF.Cos(degrees * MathF.PI / 180f);
+        float y = center.Y + QubitLayout.SphereRadius * MathF.Sin(degrees * MathF.PI / 180f);
+        float r = QubitLayout.SphereRadius * MathF.Cos(degrees * MathF.PI / 180f);
         Vector3 prev = center + new Vector3(r, y - center.Y, 0f);
         for (int i = 1; i <= segments; i++)
         {
@@ -309,14 +333,14 @@ public sealed class StateVisualizer
     {
         const int segments = 32;
         float lon = degrees * MathF.PI / 180f;
-        Vector3 prev = center + new Vector3(0f, SphereRadius, 0f);
+        Vector3 prev = center + new Vector3(0f, QubitLayout.SphereRadius, 0f);
         for (int i = 1; i <= segments; i++)
         {
             float lat = MathF.PI * 0.5f - i * MathF.PI / segments;
             Vector3 next = center + new Vector3(
-                SphereRadius * MathF.Cos(lat) * MathF.Cos(lon),
-                SphereRadius * MathF.Sin(lat),
-                SphereRadius * MathF.Cos(lat) * MathF.Sin(lon));
+                QubitLayout.SphereRadius * MathF.Cos(lat) * MathF.Cos(lon),
+                QubitLayout.SphereRadius * MathF.Sin(lat),
+                QubitLayout.SphereRadius * MathF.Cos(lat) * MathF.Sin(lon));
             Raylib.DrawLine3D(prev, next, color);
             prev = next;
         }

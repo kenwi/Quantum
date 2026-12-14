@@ -45,7 +45,7 @@ internal static class Program
 
         bit = bit.Apply(PauliX.Instance);
         Print("after X", bit);
-        Console.WriteLine("   Expected: |1>  (X flips computational basis states)");
+        Console.WriteLine("   Expected: |1>. On a sure 0 or sure 1, X swaps them. On the fifty-fifty state along +X, X leaves the arrow in place.");
     }
 
     private static void DemoSuperpositionAndMeasurement()
@@ -54,11 +54,12 @@ internal static class Program
         var bit = Qubit.Zero.Apply(Hadamard.Instance);
         Print("H|0>", bit);
         Console.WriteLine($"   Born rule: P(0)={bit.Probability0:0.###}, P(1)={bit.Probability1:0.###}");
+        Console.WriteLine("   0.707 is 1/sqrt(2) rounded to three places. The chances are the squares of the full values, which is why they print as 0.5.");
 
         // Fixed seed so a first teaching run is reproducible.
         var outcome = bit.Measure(new Random(42));
         Print($"after measure -> {outcome}", bit);
-        Console.WriteLine("   After measurement the amplitudes are (1,0) or (0,1).");
+        Console.WriteLine("   This run collapsed to |1>, amplitudes (0, 1). A different seed can collapse to |0>, amplitudes (1, 0). Either way the mix is gone.");
     }
 
     private static void DemoHadamardIsItsOwnInverse()
@@ -70,7 +71,7 @@ internal static class Program
         Print("start |1>", start);
         Print("H|1>", once);
         Print("H H|1>", twice);
-        Console.WriteLine("   H is Hermitian and unitary: H+ = H = H^{-1}.");
+        Console.WriteLine("   The middle line is a fifty-fifty mix with a minus sign. The last line matches the start. Doing Hadamard twice undoes it.");
     }
 
     private static void DemoRegister()

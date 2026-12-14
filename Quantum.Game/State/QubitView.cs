@@ -10,6 +10,9 @@ public sealed class QubitView
 {
     public required string Label { get; init; }
     public required IQubit Qubit { get; init; }
+
+    /// <summary>Letter drawn on the gate chip. Null means no chip. Set by the lesson, not guessed from the caption.</summary>
+    public string? GateBadge { get; init; }
     public BlochVector Bloch => BlochVector.FromQubit(Qubit);
     public double Probability0 => Qubit.Probability0;
     public double Probability1 => Qubit.Probability1;

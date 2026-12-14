@@ -22,5 +22,8 @@ public sealed class SceneState
     public int ActiveQubit { get; init; }
     public double Theta { get; init; }
     public double Phi { get; init; }
+
+    /// <summary>False at the Bloch poles, where arg(alpha* beta) is undefined.</summary>
+    public bool PhiDefined { get; init; }
     public float HoldProgress { get; init; }
 }
