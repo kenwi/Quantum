@@ -189,7 +189,7 @@ internal sealed class ControlPanel
         DrawButton(_btnReload, "Reload");
 
         Raylib.DrawText(
-            "Tab wire  Q/E theta  A/D phi  X/H/M gates",
+            "Tab wire  Q/E theta  A/D phi  X/M keys  H btn gate",
             x + 14,
             y + panelH - 22,
             14,

@@ -19,6 +19,7 @@ public sealed class QuantumGame : GameBase
     private readonly StateVisualizer _visualizer = new();
     private readonly UiCanvas _ui = new();
     private readonly ControlPanel _controls = new();
+    private readonly ScrollPopup _popup = new();
     private float _screenshotTimer = -1f;
     private bool _quitAfterScreenshot;
     private string? _screenshotPath;
@@ -69,17 +70,34 @@ public sealed class QuantumGame : GameBase
     public override void Update(float deltaTime)
     {
         Vector2 uiMouse = _ui.ScreenToUi(Raylib.GetMousePosition());
-        _controls.Update(_tour, uiMouse);
+        SceneState early = _tour.BuildScene();
+        _popup.Update(_tour, early, uiMouse);
+        if (early.ShowHud && !_popup.WantsMouse && !early.ShowEli5 && !early.ShowHelp)
+        {
+            _controls.Update(_tour, uiMouse);
+        }
 
         if (Raylib.IsKeyPressed(KeyboardKey.Escape))
         {
+            if (_tour.PopupOpen)
+            {
+                _tour.SetEli5(false);
+                _tour.SetHelp(false);
+                return;
+            }
+
             Context.Runtime.RequestQuit();
             return;
         }
 
-        HandleTourKeys();
-        HandleEditKeys();
-        HandleUiZoomKeys();
+        // While a popup is open or HUD is hidden, skip tour/edit hotkeys that would steal focus.
+        // I / H / F / scroll keys are handled by ScrollPopup (F still works with HUD off).
+        if (_tour.ShowHud && !_tour.PopupOpen)
+        {
+            HandleTourKeys();
+            HandleEditKeys();
+            HandleUiZoomKeys();
+        }
 
         if (Raylib.IsKeyPressed(KeyboardKey.S))
         {
@@ -120,16 +138,29 @@ public sealed class QuantumGame : GameBase
 
         _visualizer.Draw(scene);
 
-        _ui.Begin();
-        Hud.Draw(
-            scene,
-            (float)Context.Diagnostics.Fps,
-            _visualizer.Hover,
-            uiMouse,
-            _controls,
-            _ui.Zoom,
-            _uiScaleToast);
-        _ui.EndAndBlit();
+        if (scene.ShowHud)
+        {
+            _ui.Begin();
+            Hud.Draw(
+                scene,
+                (float)Context.Diagnostics.Fps,
+                _visualizer.Hover,
+                uiMouse,
+                _controls,
+                _popup,
+                _ui.Zoom,
+                _uiScaleToast);
+            _ui.EndAndBlit();
+        }
+        else
+        {
+            // Tiny restore hint so clean 3D mode is never a trap.
+            const string hint = "F show UI";
+            int size = 18;
+            int tw = Raylib.MeasureText(hint, size);
+            Raylib.DrawRectangle(12, 12, tw + 16, 28, new Color(0, 0, 0, 120));
+            Raylib.DrawText(hint, 20, 18, size, new Color(200, 210, 230, 220));
+        }
 
         Raylib.EndDrawing();
     }
@@ -257,10 +288,7 @@ public sealed class QuantumGame : GameBase
             _tour.ApplyGate(PauliX.Instance);
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.H))
-        {
-            _tour.ApplyGate(Hadamard.Instance);
-        }
+        // H opens Help (ScrollPopup). Hadamard is the panel H button only.
 
         if (Raylib.IsKeyPressed(KeyboardKey.M))
         {

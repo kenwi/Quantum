@@ -16,6 +16,7 @@ internal static class Hud
         HoverTarget? hover,
         Vector2 uiMouse,
         ControlPanel controls,
+        ScrollPopup popup,
         float uiZoom,
         float scaleToastSeconds)
     {
@@ -54,7 +55,7 @@ internal static class Hud
         }
 
         Raylib.DrawText(
-            "SPACE pause/play   [/] or N/P step   +/- UI zoom   Tab wire   sliders   X/H/M   R reset   Esc quit",
+            "I explain  H help  F clean 3D  SPACE pause  [/] step  +/- zoom  Tab wire  X/M gates  Esc quit",
             28,
             height - 28,
             16,
@@ -67,8 +68,15 @@ internal static class Hud
 
         DrawQubitLegend(scene, width);
         controls.Draw(scene);
-        DrawHoverTooltip(hover, width, height, uiMouse);
-        DrawMouseMarker(uiMouse, hover is not null);
+
+        // Hover tips under the modal; scroll popup draws last so it stays on top.
+        if (!scene.ShowEli5 && !scene.ShowHelp)
+        {
+            DrawHoverTooltip(hover, width, height, uiMouse);
+        }
+
+        popup.Draw(scene);
+        DrawMouseMarker(uiMouse, hover is not null && !scene.ShowEli5 && !scene.ShowHelp);
     }
 
     private static void DrawScaleToast(float uiZoom, float secondsLeft, int width, int height)

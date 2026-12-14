@@ -64,10 +64,14 @@ The desktop host opens a 1440x900 window. The web host prints a DevServer URL.
 | SPACE / Pause button | Toggle AUTO play vs PAUSED (manual) |
 | N / P or [ / ] / Next Prev buttons | Step example; stays paused |
 | 1-9 | Jump to example (paused) |
+| I / `i` chip | Toggle scrollable "for dummies" popup for this example |
+| H / Help chip | Toggle scrollable hotkey/controls popup |
 | R | Reset tour to first example |
 | U / Reload | Restore current example setup (drop edits) |
 
 Auto-play shows a progress bar under the title. Stepping or editing always enters manual mode.
+
+Shared scrollable popup (ELI5 or Help): mouse wheel, Up/Down (or J/K), PgUp/PgDn, Home/End scroll; I/H or Esc closes. Only one popup is open at a time.
 
 ### Live value edits
 
@@ -77,7 +81,8 @@ Auto-play shows a progress bar under the title. Stepping or editing always enter
 | Q / E | Nudge theta |
 | A / D | Nudge phi |
 | Tab / Shift+Tab | Select register wire |
-| X / H / M | Apply Pauli-X, Hadamard, or measure the selected wire |
+| X / M | Apply Pauli-X or measure the selected wire |
+| H gate button | Hadamard (keyboard H opens Help, not the gate) |
 
 ### Camera and misc
 
@@ -85,13 +90,14 @@ Auto-play shows a progress bar under the title. Stepping or editing always enter
 |-------|--------|
 | O | Toggle auto-orbit |
 | Arrow keys | Look around |
+| F / HUD chip | Hide or show 2D HUD + hover tips (clean 3D view) |
 | `+` / `-` (or keypad) | Zoom 2D UI up/down (Fit scale multiplier, clamped 60%-200%) |
 | Ctrl+0 | Reset UI zoom to 100% |
-| Hover 3D parts | Educational tooltips (sphere, axes, state vector, Born columns, gates) |
+| Hover 3D parts | Educational tooltips when HUD is on |
 | S | Screenshot |
-| Esc | Quit |
+| Esc | Close popup if open, otherwise quit |
 
-HUD is drawn to a fixed `1024x576` RenderTexture and Fit-scaled to the window. `+`/`-` multiply that Fit scale (toast shows the current zoom). Mouse hit-testing follows the zoomed layout.
+HUD is drawn to a fixed `1024x576` RenderTexture and Fit-scaled to the window. `+`/`-` multiply that Fit scale (toast shows the current zoom). Mouse hit-testing follows the zoomed layout. With HUD hidden, a small `F show UI` hint stays in the corner.
 
 ### Optional capture
 

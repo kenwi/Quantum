@@ -1,0 +1,429 @@
+using System.Numerics;
+using Quantum.Demos;
+using Quantum.State;
+using Raylib_cs;
+
+namespace Quantum.Render;
+
+/// <summary>
+/// Shared scrollable modal for ELI5 ("I") and Help ("H"). Wheel and keys scroll when content overflows.
+/// Also owns the Help / i / HUD chrome chips.
+/// </summary>
+internal sealed class ScrollPopup
+{
+    private const int BoxWidth = 620;
+    private const int BoxHeight = 380;
+    private const int Pad = 18;
+    private const int TitleSize = 26;
+    private const int BodySize = 20;
+    private const int LineGap = 6;
+    private const int FooterSize = 16;
+    private const float WheelStep = 36f;
+    private const float KeyStep = 28f;
+    private const float PageFrac = 0.85f;
+
+    private static readonly string HelpBody =
+        "Tour\n" +
+        "  SPACE / Pause button   Toggle AUTO vs PAUSED\n" +
+        "  N / P or [ / ] / Next Prev   Step example (stays paused)\n" +
+        "  1-9   Jump to example (paused)\n" +
+        "  R   Reset to first example\n" +
+        "  U / Reload   Restore current example (drop edits)\n" +
+        "\n" +
+        "Explainers\n" +
+        "  I / i chip   Plain-language popup for this example\n" +
+        "  H / Help chip   This hotkey list\n" +
+        "  Wheel, Up/Down, J/K, PgUp/PgDn, Home/End   Scroll popup\n" +
+        "  Esc   Close popup (or quit if none open)\n" +
+        "\n" +
+        "Live edits\n" +
+        "  Theta / phi sliders   Set Bloch angles; 3D updates live\n" +
+        "  Q / E   Nudge theta    A / D   Nudge phi\n" +
+        "  Tab / Shift+Tab   Select register wire\n" +
+        "  X / M keys   Pauli-X or measure selected wire\n" +
+        "  H gate button   Hadamard (keyboard H opens Help)\n" +
+        "\n" +
+        "UI and camera\n" +
+        "  F / HUD chip   Hide or show 2D HUD + hover tips (clean 3D)\n" +
+        "  + / -   Zoom 2D UI (60%-200%)    Ctrl+0   Reset zoom\n" +
+        "  O   Toggle auto-orbit    Arrows   Look around\n" +
+        "  Hover 3D parts   Educational tips (when HUD is on)\n" +
+        "  S   Screenshot";
+
+    private Rectangle _box;
+    private Rectangle _btnClose;
+    private Rectangle _btnHelp;
+    private Rectangle _btnInfo;
+    private Rectangle _btnHud;
+    private float _scroll;
+    private int _contentHeight;
+    private int _viewHeight;
+    private Vector2 _uiMouse;
+    private int _lastExample = -1;
+    private PopupKind _lastKind = PopupKind.None;
+
+    private enum PopupKind
+    {
+        None,
+        Eli5,
+        Help,
+    }
+
+    public bool WantsMouse { get; private set; }
+
+    public void Update(ExampleTour tour, SceneState scene, Vector2 uiMouse)
+    {
+        _uiMouse = uiMouse;
+        WantsMouse = false;
+        LayoutChrome();
+
+        if (scene.ExampleIndex != _lastExample)
+        {
+            _lastExample = scene.ExampleIndex;
+            if (tour.ShowEli5)
+            {
+                _scroll = 0f;
+            }
+        }
+
+        PopupKind kind = KindOf(scene);
+        if (kind != _lastKind)
+        {
+            _lastKind = kind;
+            _scroll = 0f;
+        }
+
+        // F / HUD chip always available (also when HUD is hidden via screen-space handling in QuantumGame).
+        if (Raylib.IsKeyPressed(KeyboardKey.F))
+        {
+            tour.ToggleHud();
+            return;
+        }
+
+        if (scene.ShowHud && Raylib.IsMouseButtonPressed(MouseButton.Left) && Contains(_btnHud, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ToggleHud();
+            return;
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.I))
+        {
+            tour.ToggleEli5();
+            if (tour.ShowEli5)
+            {
+                _scroll = 0f;
+            }
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.H))
+        {
+            tour.ToggleHelp();
+            if (tour.ShowHelp)
+            {
+                _scroll = 0f;
+            }
+        }
+
+        // After I/H, tour may have restored HUD while `scene` is still the pre-toggle snapshot.
+        if (!tour.ShowHud)
+        {
+            return;
+        }
+
+        bool pressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
+        if (pressed && Contains(_btnInfo, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ToggleEli5();
+            if (tour.ShowEli5)
+            {
+                _scroll = 0f;
+            }
+
+            return;
+        }
+
+        if (pressed && Contains(_btnHelp, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ToggleHelp();
+            if (tour.ShowHelp)
+            {
+                _scroll = 0f;
+            }
+
+            return;
+        }
+
+        if (!scene.ShowEli5 && !scene.ShowHelp)
+        {
+            return;
+        }
+
+        LayoutBox();
+        RebuildMetrics(scene);
+
+        if (pressed && Contains(_btnClose, uiMouse))
+        {
+            WantsMouse = true;
+            Close(tour);
+            return;
+        }
+
+        if (pressed && !Contains(_box, uiMouse) &&
+            !Contains(_btnInfo, uiMouse) &&
+            !Contains(_btnHelp, uiMouse) &&
+            !Contains(_btnHud, uiMouse))
+        {
+            WantsMouse = true;
+            Close(tour);
+            return;
+        }
+
+        if (Contains(_box, uiMouse))
+        {
+            WantsMouse = true;
+            float wheel = Raylib.GetMouseWheelMove();
+            if (MathF.Abs(wheel) > 0.01f)
+            {
+                _scroll -= wheel * WheelStep;
+                ClampScroll();
+            }
+        }
+
+        // Escape is handled by QuantumGame so one keypress does not also quit.
+
+        float page = _viewHeight * PageFrac;
+        if (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.J))
+        {
+            _scroll += KeyStep;
+            ClampScroll();
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.K))
+        {
+            _scroll -= KeyStep;
+            ClampScroll();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.PageDown))
+        {
+            _scroll += page;
+            ClampScroll();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.PageUp))
+        {
+            _scroll -= page;
+            ClampScroll();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Home))
+        {
+            _scroll = 0f;
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.End))
+        {
+            _scroll = MaxScroll();
+        }
+    }
+
+    public void Draw(SceneState scene)
+    {
+        if (!scene.ShowHud)
+        {
+            return;
+        }
+
+        LayoutChrome();
+        DrawChip(_btnHelp, scene.ShowHelp ? "Help ON" : "Help", scene.ShowHelp);
+        DrawChip(_btnInfo, scene.ShowEli5 ? "i ON" : "i", scene.ShowEli5);
+        DrawChip(_btnHud, "HUD", true);
+
+        if (!scene.ShowEli5 && !scene.ShowHelp)
+        {
+            return;
+        }
+
+        LayoutBox();
+        RebuildMetrics(scene);
+
+        Raylib.DrawRectangle(0, 0, UiCanvas.DesignWidth, UiCanvas.DesignHeight, new Color(0, 0, 0, 140));
+
+        int x = (int)_box.X;
+        int y = (int)_box.Y;
+        int w = (int)_box.Width;
+        int h = (int)_box.Height;
+
+        Raylib.DrawRectangle(x, y, w, h, Palette.Tooltip);
+        Raylib.DrawRectangleLines(x, y, w, h, Palette.Accent);
+        Raylib.DrawRectangle(x, y, 6, h, Palette.State);
+
+        string heading = scene.ShowHelp ? "Help: hotkeys and controls" : "For dummies: " + scene.Title;
+        Raylib.DrawText(heading, x + Pad, y + Pad, TitleSize, Palette.Title);
+        string sub = scene.ShowHelp ? "Scroll if the list runs long" : scene.Subtitle;
+        Raylib.DrawText(sub, x + Pad, y + Pad + TitleSize + 4, 18, Palette.Accent);
+
+        bool closeHot = Contains(_btnClose, _uiMouse);
+        Raylib.DrawRectangleRec(_btnClose, closeHot ? new Color(70, 40, 48, 255) : new Color(40, 32, 40, 255));
+        Raylib.DrawRectangleLinesEx(_btnClose, 1, Palette.Amp1);
+        Raylib.DrawText("X", (int)_btnClose.X + 10, (int)_btnClose.Y + 4, 18, Palette.Title);
+
+        int headerBottom = y + Pad + TitleSize + 28;
+        int footerTop = y + h - Pad - FooterSize - 8;
+        _viewHeight = Math.Max(40, footerTop - headerBottom - 8);
+
+        string body = scene.ShowHelp ? HelpBody : scene.Eli5;
+        Raylib.BeginScissorMode(x + Pad, headerBottom, w - Pad * 2 - 14, _viewHeight);
+
+        List<string> lines = WrapLines(body, 52);
+        int lineY = headerBottom - (int)_scroll;
+        foreach (string line in lines)
+        {
+            if (lineY + BodySize >= headerBottom - BodySize && lineY <= headerBottom + _viewHeight)
+            {
+                Raylib.DrawText(line, x + Pad, lineY, BodySize, Palette.Body);
+            }
+
+            lineY += BodySize + LineGap;
+        }
+
+        Raylib.EndScissorMode();
+
+        DrawScrollbar(x, headerBottom, w, _viewHeight);
+
+        string closeHint = scene.ShowHelp ? "H or Esc to close" : "I or Esc to close";
+        string hint = _contentHeight > _viewHeight
+            ? "Wheel / Up Down / PgUp PgDn to scroll   " + closeHint
+            : closeHint;
+        Raylib.DrawText(hint, x + Pad, footerTop, FooterSize, Palette.Dim);
+    }
+
+    private void DrawChip(Rectangle rect, string label, bool active)
+    {
+        bool hot = Contains(rect, _uiMouse);
+        Raylib.DrawRectangleRec(rect, active || hot ? new Color(48, 58, 78, 255) : new Color(32, 40, 56, 255));
+        Raylib.DrawRectangleLinesEx(rect, 1, active ? Palette.State : Palette.Accent);
+        int tw = Raylib.MeasureText(label, 16);
+        Raylib.DrawText(
+            label,
+            (int)(rect.X + (rect.Width - tw) * 0.5f),
+            (int)(rect.Y + 6),
+            16,
+            Palette.Title);
+    }
+
+    private void LayoutChrome()
+    {
+        int width = UiCanvas.DesignWidth;
+        // Right column under FPS / mode: Help, i, HUD.
+        _btnHelp = new Rectangle(width - 148, 82, 64, 28);
+        _btnInfo = new Rectangle(width - 78, 82, 50, 28);
+        _btnHud = new Rectangle(width - 148, 116, 120, 28);
+    }
+
+    private void LayoutBox()
+    {
+        int width = UiCanvas.DesignWidth;
+        int height = UiCanvas.DesignHeight;
+        int x = (width - BoxWidth) / 2;
+        int y = (height - BoxHeight) / 2;
+        _box = new Rectangle(x, y, BoxWidth, BoxHeight);
+        _btnClose = new Rectangle(x + BoxWidth - Pad - 32, y + Pad, 32, 28);
+    }
+
+    private void RebuildMetrics(SceneState scene)
+    {
+        string body = scene.ShowHelp ? HelpBody : scene.Eli5;
+        List<string> lines = WrapLines(body, 52);
+        _contentHeight = lines.Count * (BodySize + LineGap);
+        int headerBottom = (int)_box.Y + Pad + TitleSize + 28;
+        int footerTop = (int)_box.Y + (int)_box.Height - Pad - FooterSize - 8;
+        _viewHeight = Math.Max(40, footerTop - headerBottom - 8);
+        ClampScroll();
+    }
+
+    private void DrawScrollbar(int boxX, int viewTop, int boxW, int viewH)
+    {
+        if (_contentHeight <= viewH)
+        {
+            return;
+        }
+
+        int trackX = boxX + boxW - Pad - 8;
+        int trackW = 6;
+        Raylib.DrawRectangle(trackX, viewTop, trackW, viewH, new Color(40, 46, 60, 255));
+
+        float ratio = viewH / (float)_contentHeight;
+        int thumbH = Math.Max(24, (int)(viewH * ratio));
+        float max = MaxScroll();
+        float t = max <= 0f ? 0f : _scroll / max;
+        int thumbY = viewTop + (int)((viewH - thumbH) * t);
+        Raylib.DrawRectangle(trackX, thumbY, trackW, thumbH, Palette.Accent);
+    }
+
+    private float MaxScroll() => Math.Max(0f, _contentHeight - _viewHeight);
+
+    private void ClampScroll() => _scroll = Math.Clamp(_scroll, 0f, MaxScroll());
+
+    private static PopupKind KindOf(SceneState scene)
+    {
+        if (scene.ShowHelp)
+        {
+            return PopupKind.Help;
+        }
+
+        if (scene.ShowEli5)
+        {
+            return PopupKind.Eli5;
+        }
+
+        return PopupKind.None;
+    }
+
+    private static void Close(ExampleTour tour)
+    {
+        tour.SetEli5(false);
+        tour.SetHelp(false);
+    }
+
+    private static bool Contains(Rectangle rect, Vector2 p) =>
+        p.X >= rect.X && p.X <= rect.X + rect.Width &&
+        p.Y >= rect.Y && p.Y <= rect.Y + rect.Height;
+
+    private static List<string> WrapLines(string text, int maxChars)
+    {
+        var lines = new List<string>();
+        foreach (string paragraph in text.Split('\n'))
+        {
+            // Keep indent on help rows; empty lines become blank separators.
+            if (paragraph.Length == 0)
+            {
+                lines.Add(string.Empty);
+                continue;
+            }
+
+            string remaining = paragraph;
+            while (remaining.Length > maxChars)
+            {
+                int breakAt = remaining.LastIndexOf(' ', maxChars);
+                if (breakAt <= 0)
+                {
+                    breakAt = maxChars;
+                }
+
+                lines.Add(remaining[..breakAt].TrimEnd());
+                remaining = remaining[breakAt..].TrimStart();
+            }
+
+            if (remaining.Length > 0)
+            {
+                lines.Add(remaining);
+            }
+        }
+
+        return lines;
+    }
+}

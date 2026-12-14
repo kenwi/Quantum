@@ -85,7 +85,12 @@ public sealed class StateVisualizer
         };
 
         List<HoverTarget> targets = HoverCatalog.Build(scene, SphereRadius, SlotSpacing, out _gateName);
-        if (!string.IsNullOrWhiteSpace(ForceHoverKind) &&
+        if (!scene.ShowHud && string.IsNullOrWhiteSpace(ForceHoverKind))
+        {
+            // Clean 3D: no hover glow or tip picking.
+            _hover = null;
+        }
+        else if (!string.IsNullOrWhiteSpace(ForceHoverKind) &&
             Enum.TryParse(ForceHoverKind, ignoreCase: true, out HoverKind forced))
         {
             _hover = null;
