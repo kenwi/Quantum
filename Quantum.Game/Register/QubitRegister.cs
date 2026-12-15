@@ -14,12 +14,26 @@ public sealed class QubitRegister
 
     public int QubitCount => _qubits.Count;
 
-    /// <summary>Basis size of a full state vector for this width: 2^n.</summary>
-    public int BasisStateCount => 1 << QubitCount;
+    /// <summary>
+    /// Basis size of a full state vector for this width: 2^n.
+    /// Refuses widths that do not fit in a signed 32-bit count (n &gt; 30), instead of wrapping the shift.
+    /// </summary>
+    public int BasisStateCount => QubitCount switch
+    {
+        < 0 or > 30 => throw new InvalidOperationException(
+            $"A {QubitCount}-qubit state vector (2^{QubitCount} amplitudes) does not fit in a 32-bit count."),
+        _ => 1 << QubitCount,
+    };
 
     public IQubit this[int index] => _qubits[index];
 
     public void Add(Qubit qubit) => _qubits.Add(qubit.Clone());
+
+    public void Set(int index, Qubit qubit)
+    {
+        EnsureIndex(index);
+        _qubits[index] = qubit.Clone();
+    }
 
     public void Apply(int index, IGate gate)
     {

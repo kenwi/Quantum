@@ -1,0 +1,29 @@
+namespace Quantum.State;
+
+/// <summary>
+/// Everything the 3D layer needs for one frame. Examples only mutate Quantum state;
+/// the visualizer rebuilds geometry from this snapshot.
+/// </summary>
+public sealed class SceneState
+{
+    public required string Title { get; init; }
+    public required string Subtitle { get; init; }
+    public required string Explanation { get; init; }
+    public required string Eli5 { get; init; }
+    public required IReadOnlyList<QubitView> Qubits { get; init; }
+    public string? OutcomeNote { get; init; }
+    public int ExampleIndex { get; init; }
+    public int ExampleCount { get; init; }
+    public bool Paused { get; init; }
+    public bool Edited { get; init; }
+    public bool ShowEli5 { get; init; }
+    public bool ShowHelp { get; init; }
+    public bool ShowHud { get; init; } = true;
+    public int ActiveQubit { get; init; }
+    public double Theta { get; init; }
+    public double Phi { get; init; }
+
+    /// <summary>False at the Bloch poles, where arg(alpha* beta) is undefined.</summary>
+    public bool PhiDefined { get; init; }
+    public float HoldProgress { get; init; }
+}

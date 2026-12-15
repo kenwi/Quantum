@@ -45,9 +45,44 @@ public readonly record struct Complex(double Real, double Imaginary = 0.0)
 
     public override string ToString() => (Real, Imaginary) switch
     {
-        (_, 0.0) => $"{Real:0.###}",
-        (0.0, _) => $"{Imaginary:0.###}i",
-        (_, < 0) => $"{Real:0.###} - {Math.Abs(Imaginary):0.###}i",
-        _ => $"{Real:0.###} + {Imaginary:0.###}i"
+        (_, 0.0) => FormatComponent(Real),
+        (0.0, _) => FormatComponent(Imaginary) + "i",
+        (_, < 0) => $"{FormatComponent(Real)} - {FormatComponent(Math.Abs(Imaginary))}i",
+        _ => $"{FormatComponent(Real)} + {FormatComponent(Imaginary)}i"
     };
+
+    /// <summary>
+    /// Print exact teaching values (0, 1, 1/sqrt(2)) instead of a 3-digit round
+    /// that does not square back to the printed Born weight.
+    /// </summary>
+    private static string FormatComponent(double value)
+    {
+        if (Math.Abs(value) < 1e-12)
+        {
+            return "0";
+        }
+
+        if (Math.Abs(value - 1.0) < 1e-9)
+        {
+            return "1";
+        }
+
+        if (Math.Abs(value + 1.0) < 1e-9)
+        {
+            return "-1";
+        }
+
+        double invSqrt2 = Math.Sqrt(0.5);
+        if (Math.Abs(value - invSqrt2) < 1e-9)
+        {
+            return "1/sqrt(2)";
+        }
+
+        if (Math.Abs(value + invSqrt2) < 1e-9)
+        {
+            return "-1/sqrt(2)";
+        }
+
+        return $"{value:0.######}";
+    }
 }

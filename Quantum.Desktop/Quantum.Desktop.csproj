@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Quantum.Desktop</RootNamespace>
+    <AssemblyName>Quantum.Desktop</AssemblyName>
+    <RayforgeHost>Desktop</RayforgeHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Rayforge.Desktop" />
+    <ProjectReference Include="..\Quantum.Game\Quantum.Game.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\Assets.props" />
+
+</Project>
