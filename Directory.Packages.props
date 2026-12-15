@@ -8,8 +8,14 @@
     <!-- Must match the Raylib-cs baseline used by Rayforge.Core. -->
     <PackageVersion Include="Raylib-cs" Version="8.1.0" />
 
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.1" />
+    <!-- Rayforge.Web 0.1.0-preview.2 depends on Components.Web 10.0.13, which pulls
+         Forms and Microsoft.Extensions.Validation 10.0.13 (GHSA-rqwp-67g9-2w53).
+         These pins are the newest stable releases and override that transitive graph. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Forms" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

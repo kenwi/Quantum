@@ -13,6 +13,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Sdk.WebAssembly.Pack" VersionOverride="11.0.1" />
     <PackageReference Include="Rayforge.Web" />
     <ProjectReference Include="..\Quantum.Game\Quantum.Game.csproj" />
   </ItemGroup>
