@@ -119,6 +119,17 @@ dotnet publish Quantum.Web -c Release -o artifacts/quantum
 
 Serve `artifacts/quantum/wwwroot` with a static server that sends `application/wasm`. Do not hand-edit wasm flags; `Rayforge.Web` supplies them through `buildTransitive`.
 
+`<base href="./" />` in `Quantum.Web/wwwroot/index.html` is what lets the same publish run at the site root and under the GitHub Pages project path `/Quantum.Visualizer/`.
+
+The `pages` workflow (`.github/workflows/pages.yml`) publishes that `wwwroot` on every push to `master`:
+
+1. Pack Rayforge `0.1.0-preview.2` (the preview packages are not on nuget.org).
+2. `dotnet publish Quantum.Web -c Release` with the .NET 11 SDK and `wasm-tools`.
+3. Add `.nojekyll` so Pages keeps `_framework`, and a `404.html` that returns to `/Quantum.Visualizer/`.
+4. Deploy with GitHub Actions as the Pages source.
+
+The live site is <https://kenwi.github.io/Quantum.Visualizer/>. Pull requests build the site and do not deploy it.
+
 ## What the examples show
 
 1. Pauli-X swaps `|0>` and `|1>`. On those sure states it matches a classical NOT. The fifty-fifty state `|+>` stays put.
