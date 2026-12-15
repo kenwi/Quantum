@@ -1,8 +1,10 @@
 name: pages
 
-# Build the Blazor web host and publish it to GitHub Pages.
-# The site is https://kenwi.github.io/Quantum.Visualizer/
-# Pages source must be GitHub Actions (configure-pages turns that on when the token may).
+# Build the Blazor web host and upload the published wwwroot as an artifact.
+# This token cannot create a GitHub Pages site (Get/Create Pages returns
+# "Resource not accessible by integration"), so this workflow does not call
+# configure-pages or deploy-pages. deploy-pages deploys onto a site that
+# must already exist; it does not create one.
 
 on:
   push:
@@ -79,25 +81,7 @@ jobs:
           test -f "$site/.nojekyll"
           test -s "$site/404.html"
 
-      - name: Upload Pages artifact
+      - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: artifacts/web/wwwroot
-
-  deploy:
-    if: github.event_name != 'pull_request'
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
