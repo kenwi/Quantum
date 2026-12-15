@@ -47,7 +47,26 @@ jobs:
 
       - name: Pack Rayforge
         working-directory: rayforge-src
-        run: ./scripts/pack.sh -p:RayforgeVersion=0.1.0-preview.2
+        run: |
+          set -euo pipefail
+          # The checkout is net10.0 and pins Blazor 10.0.13, which restores
+          # Microsoft.Extensions.Validation 10.0.13. 10.0.16 is the newest
+          # patched release that still targets net10.0. This edits the CI
+          # checkout only. The Rayforge repository is not changed.
+          python3 - << 'PY'
+          from pathlib import Path
+          path = Path("Directory.Packages.props")
+          text = path.read_text()
+          old = 'Version="10.0.13"'
+          if old not in text:
+              raise SystemExit("expected Blazor 10.0.13 pins in the Rayforge checkout")
+          path.write_text(text.replace(old, 'Version="10.0.16"'))
+          PY
+          ./scripts/pack.sh -p:RayforgeVersion=0.1.0-preview.2 2>&1 | tee "$RUNNER_TEMP/rayforge-pack.log"
+          if grep -q NU1903 "$RUNNER_TEMP/rayforge-pack.log"; then
+            echo "NU1903 is still present after pinning Blazor to 10.0.16"
+            exit 1
+          fi
 
       - name: Publish Quantum.Web
         run: |
