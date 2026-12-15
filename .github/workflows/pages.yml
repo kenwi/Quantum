@@ -1,10 +1,8 @@
 name: pages
 
-# Build the Blazor web host and upload the published wwwroot as an artifact.
-# This token cannot create a GitHub Pages site (Get/Create Pages returns
-# "Resource not accessible by integration"), so this workflow does not call
-# configure-pages or deploy-pages. deploy-pages deploys onto a site that
-# must already exist; it does not create one.
+# Build the Blazor web host and deploy wwwroot to the existing GitHub Pages site.
+# The site is already enabled with GitHub Actions as its source. This workflow
+# does not create or update that site, and it does not call configure-pages.
 
 on:
   push:
@@ -85,3 +83,16 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: artifacts/web/wwwroot
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

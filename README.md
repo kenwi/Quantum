@@ -121,14 +121,16 @@ Serve `artifacts/quantum/wwwroot` with a static server that sends `application/w
 
 `<base href="./" />` in `Quantum.Web/wwwroot/index.html` is what lets the same publish run at the site root and under the GitHub Pages project path `/Quantum.Visualizer/`.
 
-The `pages` workflow (`.github/workflows/pages.yml`) builds that `wwwroot` and uploads it as an artifact:
+The `pages` workflow (`.github/workflows/pages.yml`) publishes that `wwwroot` when `master` is pushed:
 
 1. Pack Rayforge `0.1.0-preview.2` (the preview packages are not on nuget.org).
 2. `dotnet publish Quantum.Web -c Release` with the .NET 11 SDK and `wasm-tools`.
-3. Add `.nojekyll` so a later host keeps `_framework`, and a `404.html` that returns to `/Quantum.Visualizer/`.
-4. Upload the site artifact.
+3. Add `.nojekyll` so Pages keeps `_framework`, and a `404.html` that returns to `/Quantum.Visualizer/`.
+4. Upload the site artifact and deploy it with `deploy-pages`.
 
-The workflow does not create or update a GitHub Pages site. The default token cannot (Get/Create Pages returns "Resource not accessible by integration"). `deploy-pages` only deploys onto a site that already exists, so it is not called. After a Pages site exists with GitHub Actions as its source, that artifact is what a deploy step would publish to <https://kenwi.github.io/Quantum.Visualizer/>.
+GitHub Pages is already enabled for this repository with GitHub Actions as the source. The workflow does not create the site. Pull requests build the site and do not deploy it.
+
+The site is <https://kenwi.github.io/Quantum.Visualizer/>.
 
 ## What the examples show
 
