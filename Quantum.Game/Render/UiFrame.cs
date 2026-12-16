@@ -66,19 +66,19 @@ internal static class UiFrame
         int hotkeySize = smallSize;
         string hotkeyLine = Hotkeys;
         string hotkeyLine2 = string.Empty;
-        if (Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW)
+        if (UiType.Width(hotkeyLine, hotkeySize) > lineW)
         {
-            while (hotkeySize > 12 && Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW)
+            while (hotkeySize > 12 && UiType.Width(hotkeyLine, hotkeySize) > lineW)
             {
                 hotkeySize--;
             }
 
-            if (Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW)
+            if (UiType.Width(hotkeyLine, hotkeySize) > lineW)
             {
                 (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySize, lineW);
                 while (hotkeySize > 11 &&
-                       (Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW ||
-                        Raylib.MeasureText(hotkeyLine2, hotkeySize) > lineW))
+                       (UiType.Width(hotkeyLine, hotkeySize) > lineW ||
+                        UiType.Width(hotkeyLine2, hotkeySize) > lineW))
                 {
                     hotkeySize--;
                     (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySize, lineW);
@@ -187,7 +187,7 @@ internal static class UiFrame
         foreach (string part in parts)
         {
             string trial = first.Count == 0 ? part : string.Join("   ", first) + "   " + part;
-            if (second.Count == 0 && Raylib.MeasureText(trial, fontSize) <= maxWidth)
+            if (second.Count == 0 && UiType.Width(trial, fontSize) <= maxWidth)
             {
                 first.Add(part);
             }
@@ -206,35 +206,6 @@ internal static class UiFrame
         return (string.Join("   ", first), string.Join("   ", second));
     }
 
-    public static string Fit(string? text, int fontSize, int maxWidth)
-    {
-        if (string.IsNullOrEmpty(text) || maxWidth <= 8)
-        {
-            return string.Empty;
-        }
-
-        if (Raylib.MeasureText(text, fontSize) <= maxWidth)
-        {
-            return text;
-        }
-
-        const string ellipsis = "...";
-        int ellipsisWidth = Raylib.MeasureText(ellipsis, fontSize);
-        int lo = 0;
-        int hi = text.Length;
-        while (lo < hi)
-        {
-            int mid = (lo + hi + 1) / 2;
-            if (Raylib.MeasureText(text[..mid], fontSize) + ellipsisWidth <= maxWidth)
-            {
-                lo = mid;
-            }
-            else
-            {
-                hi = mid - 1;
-            }
-        }
-
-        return lo <= 0 ? ellipsis : text[..lo].TrimEnd() + ellipsis;
-    }
+    public static string Fit(string? text, int fontSize, int maxWidth, UiFace face = UiFace.Strong) =>
+        UiType.Fit(text, fontSize, maxWidth, face);
 }

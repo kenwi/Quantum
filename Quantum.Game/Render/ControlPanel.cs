@@ -165,7 +165,7 @@ internal sealed class ControlPanel
 
         Raylib.DrawRectangleRec(panel, Palette.Panel);
         Raylib.DrawRectangleLines(x, y, panelW, (int)panel.Height, Palette.Grid);
-        Raylib.DrawText("Tweak state", x + 12, y + 6, titleSize, Palette.Accent);
+        UiType.Draw("Tweak state", x + 12, y + 6, titleSize, Palette.Accent);
 
         string active = scene.Qubits.Count == 0
             ? "no qubit"
@@ -179,12 +179,13 @@ internal sealed class ControlPanel
         mode += $"  {active}";
         if (!compact)
         {
-            Raylib.DrawText(
-                UiFrame.Fit(mode, bodySize, panelW - 24),
+            UiType.Draw(
+                UiFrame.Fit(mode, bodySize, panelW - 24, UiFace.Regular),
                 x + 12,
                 y + 6 + titleSize + 2,
                 bodySize,
-                scene.Paused ? Palette.State : Palette.Body);
+                scene.Paused ? Palette.State : Palette.Body,
+                UiFace.Regular);
         }
 
         DrawButton(_btnPrev, "Prev");
@@ -269,12 +270,12 @@ internal sealed class ControlPanel
         t01 = Math.Clamp(t01, 0f, 1f);
         int labelSize = track.Height < 12 ? 12 : 15;
         int labelY = (int)track.Y - labelSize - 2;
-        int labelWidth = Raylib.MeasureText(label, labelSize);
+        int labelWidth = UiType.Width(label, labelSize);
         int valueMax = Math.Max(24, (int)track.Width - labelWidth - 12);
         string fitted = UiFrame.Fit(value, labelSize, valueMax);
-        int valueWidth = Raylib.MeasureText(fitted, labelSize);
-        Raylib.DrawText(label, (int)track.X, labelY, labelSize, Palette.Body);
-        Raylib.DrawText(fitted, (int)(track.X + track.Width - valueWidth), labelY, labelSize, Palette.Dim);
+        int valueWidth = UiType.Width(fitted, labelSize);
+        UiType.Draw(label, (int)track.X, labelY, labelSize, Palette.Body);
+        UiType.Draw(fitted, (int)(track.X + track.Width - valueWidth), labelY, labelSize, Palette.Dim);
         Raylib.DrawRectangleRec(track, new Color(40, 46, 60, 255));
         float knobX = track.X + t01 * track.Width;
         Raylib.DrawRectangle((int)track.X, (int)track.Y, (int)(t01 * track.Width), (int)track.Height, Palette.Amp0);
@@ -286,8 +287,8 @@ internal sealed class ControlPanel
         bool hot = Contains(rect, _uiMouse);
         Raylib.DrawRectangleRec(rect, hot ? new Color(48, 58, 78, 255) : new Color(32, 40, 56, 255));
         Raylib.DrawRectangleLinesEx(rect, 1, Palette.Accent);
-        int tw = Raylib.MeasureText(label, 18);
-        Raylib.DrawText(
+        int tw = UiType.Width(label, 18);
+        UiType.Draw(
             label,
             (int)(rect.X + (rect.Width - tw) * 0.5f),
             (int)(rect.Y + 4),

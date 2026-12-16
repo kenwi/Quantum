@@ -28,6 +28,7 @@ public sealed class QuantumGame : GameBase
     protected override void OnInitialize()
     {
         _ui.Ensure();
+        UiType.Load();
         Context.Log.Info(
             $"Quantum ready - UI design {UiCanvas.DesignWidth}x{UiCanvas.DesignHeight}, " +
             "manual tour + live Bloch edits.");
@@ -186,7 +187,8 @@ public sealed class QuantumGame : GameBase
                 _controls,
                 _popup,
                 _ui.Zoom,
-                _uiScaleToast);
+                _uiScaleToast,
+                _visualizer.KetAnchors);
             _ui.EndAndBlit();
         }
         else
@@ -194,9 +196,9 @@ public sealed class QuantumGame : GameBase
             // Tiny restore hint so clean 3D mode is never a trap.
             const string hint = "F show UI";
             int size = 18;
-            int tw = Raylib.MeasureText(hint, size);
+            int tw = UiType.Width(hint, size);
             Raylib.DrawRectangle(12, 12, tw + 16, 28, new Color(0, 0, 0, 120));
-            Raylib.DrawText(hint, 20, 18, size, new Color(200, 210, 230, 220));
+            UiType.Draw(hint, 20, 18, size, new Color(200, 210, 230, 220));
         }
 
         Raylib.EndDrawing();

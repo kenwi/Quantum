@@ -262,14 +262,14 @@ internal sealed class ScrollPopup
 
         int headingMax = (int)_btnClose.X - x - Pad - 8;
         string heading = scene.ShowHelp ? "Help: hotkeys and controls" : "For dummies: " + scene.Title;
-        Raylib.DrawText(UiFrame.Fit(heading, TitleSize, headingMax), x + Pad, y + Pad, TitleSize, Palette.Title);
+        UiType.Draw(UiFrame.Fit(heading, TitleSize, headingMax), x + Pad, y + Pad, TitleSize, Palette.Title);
         string sub = scene.ShowHelp ? "Scroll if the list runs long" : scene.Subtitle;
-        Raylib.DrawText(UiFrame.Fit(sub, 16, w - Pad * 2), x + Pad, y + Pad + TitleSize + 4, 16, Palette.Accent);
+        UiType.Draw(UiFrame.Fit(sub, 16, w - Pad * 2, UiFace.Regular), x + Pad, y + Pad + TitleSize + 4, 16, Palette.Accent, UiFace.Regular);
 
         bool closeHot = Contains(_btnClose, _uiMouse);
         Raylib.DrawRectangleRec(_btnClose, closeHot ? new Color(70, 40, 48, 255) : new Color(40, 32, 40, 255));
         Raylib.DrawRectangleLinesEx(_btnClose, 1, Palette.Amp1);
-        Raylib.DrawText("X", (int)_btnClose.X + 10, (int)_btnClose.Y + 4, 18, Palette.Title);
+        UiType.Draw("X", (int)_btnClose.X + 10, (int)_btnClose.Y + 4, 18, Palette.Title);
 
         int headerBottom = y + Pad + TitleSize + 28;
         int footerTop = y + h - FooterSize - 28;
@@ -280,14 +280,14 @@ internal sealed class ScrollPopup
         int textWidth = Math.Max(40, w - Pad * 2 - 18);
         Raylib.BeginScissorMode(x + Pad, headerBottom, textWidth, _viewHeight);
 
-        List<string> lines = WrapLines(body, textWidth, BodySize);
+        List<string> lines = UiType.Wrap(body, BodySize, textWidth, UiFace.Regular);
         int lineY = headerBottom - (int)_scroll;
         int viewBottom = headerBottom + _viewHeight;
         foreach (string line in lines)
         {
             if (lineY >= headerBottom && lineY + BodySize <= viewBottom)
             {
-                Raylib.DrawText(line, x + Pad, lineY, BodySize, Palette.Body);
+                UiType.Draw(line, x + Pad, lineY, BodySize, Palette.Body, UiFace.Regular);
             }
 
             lineY += BodySize + LineGap;
@@ -304,7 +304,7 @@ internal sealed class ScrollPopup
         string hint = _contentHeight > _viewHeight
             ? "Wheel / Up Down / PgUp PgDn to scroll   " + closeHint
             : closeHint;
-        Raylib.DrawText(UiFrame.Fit(hint, FooterSize, w - Pad * 2), x + Pad, footerTop, FooterSize, Palette.Dim);
+        UiType.Draw(UiFrame.Fit(hint, FooterSize, w - Pad * 2), x + Pad, footerTop, FooterSize, Palette.Dim);
     }
 
     private void DrawChip(Rectangle rect, string label, bool active)
@@ -312,8 +312,8 @@ internal sealed class ScrollPopup
         bool hot = Contains(rect, _uiMouse);
         Raylib.DrawRectangleRec(rect, active || hot ? new Color(48, 58, 78, 255) : new Color(32, 40, 56, 255));
         Raylib.DrawRectangleLinesEx(rect, 1, active ? Palette.State : Palette.Accent);
-        int tw = Raylib.MeasureText(label, 16);
-        Raylib.DrawText(
+        int tw = UiType.Width(label, 16);
+        UiType.Draw(
             label,
             (int)(rect.X + (rect.Width - tw) * 0.5f),
             (int)(rect.Y + 6),
@@ -338,7 +338,7 @@ internal sealed class ScrollPopup
     {
         string body = scene.ShowHelp ? HelpBody : scene.Eli5;
         int textWidth = Math.Max(40, (int)_box.Width - Pad * 2 - 18);
-        List<string> lines = WrapLines(body, textWidth, BodySize);
+        List<string> lines = UiType.Wrap(body, BodySize, textWidth, UiFace.Regular);
         _contentHeight = lines.Count * (BodySize + LineGap);
         int headerBottom = (int)_box.Y + Pad + TitleSize + 28;
         int footerTop = (int)_box.Y + (int)_box.Height - FooterSize - 28;
@@ -394,34 +394,4 @@ internal sealed class ScrollPopup
         p.X >= rect.X && p.X <= rect.X + rect.Width &&
         p.Y >= rect.Y && p.Y <= rect.Y + rect.Height;
 
-    private static List<string> WrapLines(string text, int maxWidth, int fontSize)
-    {
-        var lines = new List<string>();
-        foreach (string paragraph in text.Split('\n'))
-        {
-            if (paragraph.Length == 0)
-            {
-                lines.Add(string.Empty);
-                continue;
-            }
-
-            string remaining = paragraph;
-            while (Raylib.MeasureText(remaining, fontSize) > maxWidth && remaining.Length > 1)
-            {
-                int breakAt = remaining.Length;
-                while (breakAt > 1 && Raylib.MeasureText(remaining[..breakAt], fontSize) > maxWidth)
-                {
-                    int space = remaining.LastIndexOf(' ', breakAt - 1);
-                    breakAt = space > 0 ? space : breakAt - 1;
-                }
-
-                lines.Add(remaining[..breakAt].TrimEnd());
-                remaining = remaining[breakAt..].TrimStart();
-            }
-
-            lines.Add(remaining);
-        }
-
-        return lines;
-    }
 }

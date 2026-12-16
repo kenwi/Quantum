@@ -18,7 +18,8 @@ internal static class Hud
         ControlPanel controls,
         ScrollPopup popup,
         float uiZoom,
-        float scaleToastSeconds)
+        float scaleToastSeconds,
+        IReadOnlyList<StateVisualizer.KetAnchor> ketAnchors)
     {
         UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count);
         int width = frame.Width;
@@ -39,15 +40,15 @@ internal static class Hud
         int exampleSize = frame.SmallSize;
         string progress = $"Example {scene.ExampleIndex + 1}/{scene.ExampleCount}";
         int exampleMax = (int)frame.Help.X - frame.Margin - 8;
-        Raylib.DrawText(UiFrame.Fit(progress, exampleSize, exampleMax), frame.Margin, frame.Margin + 3, exampleSize, Palette.Dim);
+        UiType.Draw(UiFrame.Fit(progress, exampleSize, exampleMax), frame.Margin, frame.Margin + 3, exampleSize, Palette.Dim);
 
         int titleY = frame.Margin + (int)frame.Help.Height + 6;
         int statusW = 120;
         int titleMax = width - frame.Margin * 2 - statusW - 8;
-        Raylib.DrawText(UiFrame.Fit(scene.Title, frame.TitleSize, titleMax), frame.Margin, titleY, frame.TitleSize, Palette.Title);
+        UiType.Draw(UiFrame.Fit(scene.Title, frame.TitleSize, titleMax), frame.Margin, titleY, frame.TitleSize, Palette.Title);
 
         string fpsText = $"{fps:0} FPS";
-        Raylib.DrawText(
+        UiType.Draw(
             UiFrame.Fit(fpsText, frame.SmallSize, statusW),
             width - frame.Margin - statusW,
             titleY + 4,
@@ -56,21 +57,28 @@ internal static class Hud
 
         int subY = titleY + frame.TitleSize + 4;
         string mode = scene.Paused ? "PAUSED" : "AUTO";
-        int modeW = Raylib.MeasureText(mode, frame.SubSize) + 8;
+        int modeW = UiType.Width(mode, frame.SubSize) + 8;
         int subMax = width - frame.Margin * 2 - modeW - 8;
-        Raylib.DrawText(UiFrame.Fit(scene.Subtitle, frame.SubSize, subMax), frame.Margin, subY, frame.SubSize, Palette.Accent);
-        Raylib.DrawText(mode, width - frame.Margin - modeW + 8, subY, frame.SubSize, scene.Paused ? Palette.State : Palette.Accent);
+        UiType.Draw(
+            UiFrame.Fit(scene.Subtitle, frame.SubSize, subMax, UiFace.Regular),
+            frame.Margin,
+            subY,
+            frame.SubSize,
+            Palette.Accent,
+            UiFace.Regular);
+        UiType.Draw(mode, width - frame.Margin - modeW + 8, subY, frame.SubSize, scene.Paused ? Palette.State : Palette.Accent);
 
         string footer = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? scene.Explanation : scene.OutcomeNote;
         Color footerColor = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? Palette.Body : Palette.Accent;
-        Raylib.DrawText(
-            UiFrame.Fit(footer, frame.BodySize, (int)frame.Explain.Width),
+        UiType.Draw(
+            UiFrame.Fit(footer, frame.BodySize, (int)frame.Explain.Width, UiFace.Regular),
             (int)frame.Explain.X,
             (int)frame.Explain.Y,
             frame.BodySize,
-            footerColor);
+            footerColor,
+            UiFace.Regular);
 
-        Raylib.DrawText(
+        UiType.Draw(
             frame.HotkeyLine,
             (int)frame.Hotkeys.X,
             (int)frame.Hotkeys.Y,
@@ -78,7 +86,7 @@ internal static class Hud
             Palette.Dim);
         if (!string.IsNullOrEmpty(frame.HotkeyLine2))
         {
-            Raylib.DrawText(
+            UiType.Draw(
                 frame.HotkeyLine2,
                 (int)frame.Hotkeys.X,
                 (int)frame.Hotkeys.Y + frame.HotkeySize + 2,
@@ -87,6 +95,7 @@ internal static class Hud
         }
 
         DrawQubitLegend(scene, frame);
+        DrawKetLabels(ketAnchors, frame);
         controls.Draw(scene);
 
         if (scaleToastSeconds > 0f)
@@ -112,7 +121,7 @@ internal static class Hud
         float alpha = Math.Clamp(secondsLeft / 0.35f, 0f, 1f);
         string text = $"UI scale {uiZoom * 100f:0}%";
         int size = 22;
-        int tw = Raylib.MeasureText(text, size);
+        int tw = UiType.Width(text, size);
         int boxW = Math.Min(tw + 36, Math.Max(48, (int)slot.Width));
         int boxH = Math.Min(44, Math.Max(28, (int)slot.Height));
         int x = (int)(slot.X + (slot.Width - boxW) * 0.5f);
@@ -123,7 +132,7 @@ internal static class Hud
         var edge = new Color(120, 220, 180, (int)(255 * alpha));
         Raylib.DrawRectangle(x, y, boxW, boxH, bg);
         Raylib.DrawRectangleLines(x, y, boxW, boxH, edge);
-        Raylib.DrawText(text, x + 18, y + 10, size, fg);
+        UiType.Draw(text, x + 18, y + 10, size, fg);
     }
 
     private static void DrawHoverTooltip(HoverTarget? hover, UiFrame.Metrics frame)
@@ -136,14 +145,16 @@ internal static class Hud
 
         HoverTarget tip = hover.Value;
         const int pad = 12;
+        int rightLimit = (int)frame.Live.X - 14;
         int roomW = Math.Max(80, (int)slot.Width - 8);
+        roomW = Math.Min(roomW, Math.Max(80, rightLimit - (int)slot.X));
         int roomH = Math.Max(36, (int)slot.Height - 8);
         int titleSize = roomH < 120 ? 16 : 20;
         int bodySize = roomH < 120 ? 14 : 16;
         int maxText = Math.Max(40, Math.Min(420, roomW - pad * 2));
         int maxLines = Math.Max(1, (roomH - pad * 2 - titleSize - 8) / (bodySize + 4));
 
-        List<string> bodyLines = WrapToWidth(tip.Body, bodySize, maxText);
+        List<string> bodyLines = UiType.Wrap(tip.Body, bodySize, maxText, UiFace.Regular);
         if (bodyLines.Count > maxLines)
         {
             bodyLines = bodyLines.GetRange(0, maxLines);
@@ -152,7 +163,6 @@ internal static class Hud
 
         int boxW = Math.Min(roomW, maxText + pad * 2);
         int boxH = Math.Min(roomH, pad * 2 + titleSize + 8 + bodyLines.Count * (bodySize + 4));
-        int rightLimit = (int)frame.Live.X - 14;
         int bottomLimit = (int)frame.Tweak.Y - 14;
         int x = Math.Min((int)slot.X + (int)slot.Width - boxW, rightLimit - boxW);
         int y = (int)slot.Y + 4;
@@ -166,13 +176,80 @@ internal static class Hud
         Raylib.DrawRectangleLines(x, y, boxW, boxH, Palette.Accent);
         Raylib.DrawRectangle(x, y, 5, boxH, Palette.State);
 
-        Raylib.DrawText(UiFrame.Fit(tip.Title, titleSize, maxText), x + pad, y + pad, titleSize, Palette.Title);
+        UiType.Draw(UiFrame.Fit(tip.Title, titleSize, maxText), x + pad, y + pad, titleSize, Palette.Title);
         int lineY = y + pad + titleSize + 8;
         foreach (string line in bodyLines)
         {
-            Raylib.DrawText(line, x + pad, lineY, bodySize, Palette.Body);
+            UiType.Draw(line, x + pad, lineY, bodySize, Palette.Body, UiFace.Regular);
             lineY += bodySize + 4;
         }
+    }
+
+    private static void DrawKetLabels(IReadOnlyList<StateVisualizer.KetAnchor> kets, UiFrame.Metrics frame)
+    {
+        int size = frame.BodySize;
+        int sw = Math.Max(1, Raylib.GetScreenWidth());
+        int sh = Math.Max(1, Raylib.GetScreenHeight());
+        Rectangle[] bands =
+        [
+            new Rectangle(0, 0, frame.Width, frame.Top),
+            new Rectangle(0, frame.Height - frame.Bottom, frame.Width, frame.Bottom),
+            frame.Live,
+            frame.Tweak,
+        ];
+
+        foreach (StateVisualizer.KetAnchor ket in kets)
+        {
+            int tw = UiType.Width(ket.Text, size, UiFace.Mono);
+            var box = new Rectangle(
+                ket.Screen.X / sw * frame.Width - tw * 0.5f,
+                ket.Screen.Y / sh * frame.Height - size * 0.5f,
+                tw + 4,
+                size);
+            if (!KetClear(ref box, bands, frame.Width, frame.Height))
+            {
+                continue;
+            }
+
+            UiType.Draw(ket.Text, (int)box.X, (int)box.Y, size, Palette.Title, UiFace.Mono);
+        }
+    }
+
+    private static bool KetClear(ref Rectangle box, Rectangle[] bands, int width, int height)
+    {
+        for (int pass = 0; pass < 6; pass++)
+        {
+            bool hit = false;
+            foreach (Rectangle band in bands)
+            {
+                if (box.X >= band.X + band.Width || box.X + box.Width <= band.X ||
+                    box.Y >= band.Y + band.Height || box.Y + box.Height <= band.Y)
+                {
+                    continue;
+                }
+
+                hit = true;
+                float cx = box.X + box.Width * 0.5f;
+                float cy = box.Y + box.Height * 0.5f;
+                float bcx = band.X + band.Width * 0.5f;
+                float bcy = band.Y + band.Height * 0.5f;
+                if (MathF.Abs(cy - bcy) >= MathF.Abs(cx - bcx))
+                {
+                    box.Y = cy < bcy ? band.Y - box.Height - 6f : band.Y + band.Height + 6f;
+                }
+                else
+                {
+                    box.X = cx < bcx ? band.X - box.Width - 6f : band.X + band.Width + 6f;
+                }
+            }
+
+            if (!hit)
+            {
+                return box.X >= 0 && box.Y >= 0 && box.X + box.Width <= width && box.Y + box.Height <= height;
+            }
+        }
+
+        return false;
     }
 
     private static bool OverChrome(Vector2 point, UiFrame.Metrics frame)
@@ -204,7 +281,7 @@ internal static class Hud
 
         Raylib.DrawRectangleRec(panel, Palette.Panel);
         Raylib.DrawRectangleLines(x, y, panelWidth, (int)panel.Height, Palette.Grid);
-        Raylib.DrawText("Live state", x + 12, y + 8, frame.SmallSize + 2, Palette.Accent);
+        UiType.Draw("Live state", x + 12, y + 8, frame.SmallSize + 2, Palette.Accent);
 
         int labelSize = Math.Max(14, frame.SmallSize + 2);
         int probSize = Math.Max(12, frame.SmallSize);
@@ -224,18 +301,19 @@ internal static class Hud
             }
 
             int textMax = panelWidth - 24;
-            Raylib.DrawText(
+            UiType.Draw(
                 UiFrame.Fit(active ? $"> {q.Label}" : q.Label, labelSize, textMax),
                 x + 12,
                 rowY + 2,
                 labelSize,
                 active ? Palette.State : Palette.Title);
-            Raylib.DrawText(
-                UiFrame.Fit($"P0={q.Probability0:0.000}  P1={q.Probability1:0.000}", probSize, textMax),
+            UiType.Draw(
+                UiFrame.Fit($"P0={q.Probability0:0.000}  P1={q.Probability1:0.000}", probSize, textMax, UiFace.Regular),
                 x + 12,
                 rowY + labelSize + 4,
                 probSize,
-                Palette.Body);
+                Palette.Body,
+                UiFace.Regular);
 
             int barX = x + 12;
             int barY = rowY + rowHeight - 12;
@@ -245,37 +323,6 @@ internal static class Hud
             Raylib.DrawRectangle(barX, barY, w0, 6, Palette.Amp0);
             Raylib.DrawRectangle(barX + w0, barY, barW - w0, 6, Palette.Amp1);
         }
-    }
-
-    private static List<string> WrapToWidth(string text, int fontSize, int maxWidth)
-    {
-        var lines = new List<string>();
-        string remaining = text.Trim();
-        while (remaining.Length > 0)
-        {
-            if (Raylib.MeasureText(remaining, fontSize) <= maxWidth)
-            {
-                lines.Add(remaining);
-                break;
-            }
-
-            int breakAt = remaining.Length;
-            while (breakAt > 1 && Raylib.MeasureText(remaining[..breakAt], fontSize) > maxWidth)
-            {
-                int space = remaining.LastIndexOf(' ', breakAt - 1);
-                breakAt = space > 0 ? space : breakAt - 1;
-            }
-
-            if (breakAt <= 0)
-            {
-                breakAt = 1;
-            }
-
-            lines.Add(remaining[..breakAt].TrimEnd());
-            remaining = remaining[breakAt..].TrimStart();
-        }
-
-        return lines;
     }
 
 }

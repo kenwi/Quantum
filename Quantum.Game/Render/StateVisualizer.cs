@@ -18,6 +18,12 @@ public sealed class StateVisualizer
     private Camera3D _camera;
     private HoverTarget? _hover;
     private readonly List<(Vector3 World, string Badge)> _badgeLabels = [];
+    private readonly List<(Vector3 World, string Text)> _ketWorld = [];
+    private readonly List<KetAnchor> _ketAnchors = [];
+
+    public readonly record struct KetAnchor(Vector2 Screen, string Text);
+
+    public IReadOnlyList<KetAnchor> KetAnchors => _ketAnchors;
 
     /// <summary>When set (enum name), pick that kind for demos/screenshots without moving the mouse.</summary>
     public string? ForceHoverKind { get; set; }
@@ -121,6 +127,7 @@ public sealed class StateVisualizer
         DrawFloorRing(qubits.Count);
 
         _badgeLabels.Clear();
+        _ketWorld.Clear();
         float originX = -0.5f * (qubits.Count - 1) * QubitLayout.SlotSpacing;
         for (int i = 0; i < qubits.Count; i++)
         {
@@ -129,6 +136,12 @@ public sealed class StateVisualizer
         }
 
         Raylib.EndMode3D();
+        _ketAnchors.Clear();
+        foreach ((Vector3 world, string text) in _ketWorld)
+        {
+            _ketAnchors.Add(new KetAnchor(Raylib.GetWorldToScreen(world, _camera), text));
+        }
+
         DrawBadgeLetters(scene);
     }
 
@@ -208,7 +221,7 @@ public sealed class StateVisualizer
         {
             Vector2 screen = Raylib.GetWorldToScreen(world, _camera);
             int size = 28;
-            int tw = Raylib.MeasureText(badge, size);
+            int tw = UiType.Width(badge, size);
             var box = new Rectangle(screen.X - tw / 2f - 6f, screen.Y - size / 2f - 2f, tw + 12, size + 4);
             if (scene.ShowHud && !PlaceOutside(ref box, bands, sw, sh))
             {
@@ -218,7 +231,7 @@ public sealed class StateVisualizer
             int x = (int)box.X + 6;
             int y = (int)box.Y + 2;
             Raylib.DrawRectangle((int)box.X, (int)box.Y, (int)box.Width, (int)box.Height, new Color(16, 20, 30, 220));
-            Raylib.DrawText(badge, x, y, size, Palette.Title);
+            UiType.Draw(badge, x, y, size, Palette.Title);
         }
     }
 
@@ -361,6 +374,10 @@ public sealed class StateVisualizer
                 (float)view.Phase1,
                 IsHover(HoverKind.PhaseRing1) ? Palette.StateGlow : Palette.Amp1);
         }
+
+        // Standalone kets beside the columns, drawn later in Source Code Pro at body size.
+        _ketWorld.Add((origin + new Vector3(-0.78f, 1.55f, 0f), "|0>"));
+        _ketWorld.Add((origin + new Vector3(0.78f, 1.55f, 0f), "|1>"));
     }
 
     private void DrawGateChip(Vector3 center)
