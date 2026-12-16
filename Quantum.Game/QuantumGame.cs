@@ -38,6 +38,21 @@ public sealed class QuantumGame : GameBase
             _tour.JumpTo(step);
         }
 
+        string? popup = Environment.GetEnvironmentVariable("QUANTUM_POPUP");
+        if (!string.IsNullOrWhiteSpace(popup))
+        {
+            if (popup.Equals("help", StringComparison.OrdinalIgnoreCase) ||
+                popup.Equals("h", StringComparison.OrdinalIgnoreCase))
+            {
+                _tour.SetHelp(true);
+            }
+            else if (popup.Equals("eli5", StringComparison.OrdinalIgnoreCase) ||
+                     popup.Equals("i", StringComparison.OrdinalIgnoreCase))
+            {
+                _tour.SetEli5(true);
+            }
+        }
+
         string? path = Environment.GetEnvironmentVariable("QUANTUM_SCREENSHOT");
         if (!string.IsNullOrWhiteSpace(path))
         {
