@@ -266,7 +266,7 @@ internal sealed class ScrollPopup
         Raylib.DrawRectangle(x, y, 6, h, Palette.State);
 
         int headingMax = (int)_btnClose.X - x - Pad - 8;
-        string heading = scene.ShowHelp ? "Help: hotkeys and controls" : "For dummies: " + scene.Title;
+        string heading = scene.ShowHelp ? "Help: hotkeys and controls" : "Plain language: " + scene.Title;
         UiType.Draw(UiFrame.Fit(heading, TitleSize, headingMax), x + Pad, y + Pad, TitleSize, Palette.Title);
         string sub = scene.ShowHelp ? "Scroll if the list runs long" : scene.Subtitle;
         UiType.Draw(UiFrame.Fit(sub, 16, w - Pad * 2, UiFace.Regular), x + Pad, y + Pad + TitleSize + 4, 16, Palette.Accent, UiFace.Regular);

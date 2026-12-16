@@ -10,7 +10,7 @@ public sealed class ExampleStep
     public required string Subtitle { get; init; }
     public required string Explanation { get; init; }
 
-    /// <summary>Plain-language "for dummies" / ELI5 copy for the info panel (key I).</summary>
+    /// <summary>Plain-language copy for the info panel (key I).</summary>
     public required string Eli5 { get; init; }
 
     public Action? OnEnter { get; init; }
