@@ -11,8 +11,6 @@ namespace Quantum.Render;
 /// </summary>
 internal sealed class ScrollPopup
 {
-    private const int BoxWidth = 620;
-    private const int BoxHeight = 380;
     private const int Pad = 18;
     private const int TitleSize = 26;
     private const int BodySize = 20;
@@ -75,7 +73,7 @@ internal sealed class ScrollPopup
     {
         _uiMouse = uiMouse;
         WantsMouse = false;
-        LayoutChrome();
+        LayoutChrome(UiFrame.Measure(Math.Max(1, tour.LiveCount)));
 
         if (scene.ExampleIndex != _lastExample)
         {
@@ -161,7 +159,7 @@ internal sealed class ScrollPopup
             return;
         }
 
-        LayoutBox();
+        LayoutBox(UiFrame.Measure(Math.Max(1, tour.LiveCount)));
         RebuildMetrics(scene);
 
         if (pressed && Contains(_btnClose, uiMouse))
@@ -237,9 +235,10 @@ internal sealed class ScrollPopup
             return;
         }
 
-        LayoutChrome();
-        DrawChip(_btnHelp, scene.ShowHelp ? "Help ON" : "Help", scene.ShowHelp);
-        DrawChip(_btnInfo, scene.ShowEli5 ? "i ON" : "i", scene.ShowEli5);
+        UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count);
+        LayoutChrome(frame);
+        DrawChip(_btnHelp, scene.ShowHelp ? "Help" : "Help", scene.ShowHelp);
+        DrawChip(_btnInfo, scene.ShowEli5 ? "i" : "i", scene.ShowEli5);
         DrawChip(_btnHud, "HUD", true);
 
         if (!scene.ShowEli5 && !scene.ShowHelp)
@@ -247,7 +246,7 @@ internal sealed class ScrollPopup
             return;
         }
 
-        LayoutBox();
+        LayoutBox(frame);
         RebuildMetrics(scene);
 
         Raylib.DrawRectangle(0, 0, UiCanvas.DesignWidth, UiCanvas.DesignHeight, new Color(0, 0, 0, 140));
@@ -261,30 +260,34 @@ internal sealed class ScrollPopup
         Raylib.DrawRectangleLines(x, y, w, h, Palette.Accent);
         Raylib.DrawRectangle(x, y, 6, h, Palette.State);
 
+        int headingMax = (int)_btnClose.X - x - Pad - 8;
         string heading = scene.ShowHelp ? "Help: hotkeys and controls" : "For dummies: " + scene.Title;
-        Raylib.DrawText(heading, x + Pad, y + Pad, TitleSize, Palette.Title);
+        UiType.Draw(UiFrame.Fit(heading, TitleSize, headingMax), x + Pad, y + Pad, TitleSize, Palette.Title);
         string sub = scene.ShowHelp ? "Scroll if the list runs long" : scene.Subtitle;
-        Raylib.DrawText(sub, x + Pad, y + Pad + TitleSize + 4, 18, Palette.Accent);
+        UiType.Draw(UiFrame.Fit(sub, 16, w - Pad * 2, UiFace.Regular), x + Pad, y + Pad + TitleSize + 4, 16, Palette.Accent, UiFace.Regular);
 
         bool closeHot = Contains(_btnClose, _uiMouse);
         Raylib.DrawRectangleRec(_btnClose, closeHot ? new Color(70, 40, 48, 255) : new Color(40, 32, 40, 255));
         Raylib.DrawRectangleLinesEx(_btnClose, 1, Palette.Amp1);
-        Raylib.DrawText("X", (int)_btnClose.X + 10, (int)_btnClose.Y + 4, 18, Palette.Title);
+        UiType.Draw("X", (int)_btnClose.X + 10, (int)_btnClose.Y + 4, 18, Palette.Title);
 
         int headerBottom = y + Pad + TitleSize + 28;
-        int footerTop = y + h - Pad - FooterSize - 8;
-        _viewHeight = Math.Max(40, footerTop - headerBottom - 8);
+        int footerTop = y + h - FooterSize - 28;
+        const int hintGap = 16;
+        _viewHeight = Math.Max(40, footerTop - headerBottom - hintGap);
 
         string body = scene.ShowHelp ? HelpBody : scene.Eli5;
-        Raylib.BeginScissorMode(x + Pad, headerBottom, w - Pad * 2 - 14, _viewHeight);
+        int textWidth = Math.Max(40, w - Pad * 2 - 18);
+        Raylib.BeginScissorMode(x + Pad, headerBottom, textWidth, _viewHeight);
 
-        List<string> lines = WrapLines(body, 52);
+        List<string> lines = UiType.Wrap(body, BodySize, textWidth, UiFace.Regular);
         int lineY = headerBottom - (int)_scroll;
+        int viewBottom = headerBottom + _viewHeight;
         foreach (string line in lines)
         {
-            if (lineY + BodySize >= headerBottom - BodySize && lineY <= headerBottom + _viewHeight)
+            if (lineY >= headerBottom && lineY + BodySize <= viewBottom)
             {
-                Raylib.DrawText(line, x + Pad, lineY, BodySize, Palette.Body);
+                UiType.Draw(line, x + Pad, lineY, BodySize, Palette.Body, UiFace.Regular);
             }
 
             lineY += BodySize + LineGap;
@@ -294,11 +297,14 @@ internal sealed class ScrollPopup
 
         DrawScrollbar(x, headerBottom, w, _viewHeight);
 
+        // Hint sits below the body with a clear gap. The cover starts at the hint, not over the last line.
+        Raylib.DrawRectangle(x + 6, footerTop, w - 12, h - (footerTop - y) - 4, Palette.Tooltip);
+
         string closeHint = scene.ShowHelp ? "H or Esc to close" : "I or Esc to close";
         string hint = _contentHeight > _viewHeight
             ? "Wheel / Up Down / PgUp PgDn to scroll   " + closeHint
             : closeHint;
-        Raylib.DrawText(hint, x + Pad, footerTop, FooterSize, Palette.Dim);
+        UiType.Draw(UiFrame.Fit(hint, FooterSize, w - Pad * 2), x + Pad, footerTop, FooterSize, Palette.Dim);
     }
 
     private void DrawChip(Rectangle rect, string label, bool active)
@@ -306,8 +312,8 @@ internal sealed class ScrollPopup
         bool hot = Contains(rect, _uiMouse);
         Raylib.DrawRectangleRec(rect, active || hot ? new Color(48, 58, 78, 255) : new Color(32, 40, 56, 255));
         Raylib.DrawRectangleLinesEx(rect, 1, active ? Palette.State : Palette.Accent);
-        int tw = Raylib.MeasureText(label, 16);
-        Raylib.DrawText(
+        int tw = UiType.Width(label, 16);
+        UiType.Draw(
             label,
             (int)(rect.X + (rect.Width - tw) * 0.5f),
             (int)(rect.Y + 6),
@@ -315,33 +321,28 @@ internal sealed class ScrollPopup
             Palette.Title);
     }
 
-    private void LayoutChrome()
+    private void LayoutChrome(UiFrame.Metrics frame)
     {
-        int width = UiCanvas.DesignWidth;
-        // Right column under FPS / mode: Help, i, HUD.
-        _btnHelp = new Rectangle(width - 148, 82, 64, 28);
-        _btnInfo = new Rectangle(width - 78, 82, 50, 28);
-        _btnHud = new Rectangle(width - 148, 116, 120, 28);
+        _btnHelp = frame.Help;
+        _btnInfo = frame.Info;
+        _btnHud = frame.Hud;
     }
 
-    private void LayoutBox()
+    private void LayoutBox(UiFrame.Metrics frame)
     {
-        int width = UiCanvas.DesignWidth;
-        int height = UiCanvas.DesignHeight;
-        int x = (width - BoxWidth) / 2;
-        int y = (height - BoxHeight) / 2;
-        _box = new Rectangle(x, y, BoxWidth, BoxHeight);
-        _btnClose = new Rectangle(x + BoxWidth - Pad - 32, y + Pad, 32, 28);
+        _box = frame.Popup;
+        _btnClose = new Rectangle(_box.X + _box.Width - Pad - 28, _box.Y + Pad - 2, 28, 24);
     }
 
     private void RebuildMetrics(SceneState scene)
     {
         string body = scene.ShowHelp ? HelpBody : scene.Eli5;
-        List<string> lines = WrapLines(body, 52);
+        int textWidth = Math.Max(40, (int)_box.Width - Pad * 2 - 18);
+        List<string> lines = UiType.Wrap(body, BodySize, textWidth, UiFace.Regular);
         _contentHeight = lines.Count * (BodySize + LineGap);
         int headerBottom = (int)_box.Y + Pad + TitleSize + 28;
-        int footerTop = (int)_box.Y + (int)_box.Height - Pad - FooterSize - 8;
-        _viewHeight = Math.Max(40, footerTop - headerBottom - 8);
+        int footerTop = (int)_box.Y + (int)_box.Height - FooterSize - 28;
+        _viewHeight = Math.Max(40, footerTop - headerBottom - 16);
         ClampScroll();
     }
 
@@ -393,37 +394,4 @@ internal sealed class ScrollPopup
         p.X >= rect.X && p.X <= rect.X + rect.Width &&
         p.Y >= rect.Y && p.Y <= rect.Y + rect.Height;
 
-    private static List<string> WrapLines(string text, int maxChars)
-    {
-        var lines = new List<string>();
-        foreach (string paragraph in text.Split('\n'))
-        {
-            // Keep indent on help rows; empty lines become blank separators.
-            if (paragraph.Length == 0)
-            {
-                lines.Add(string.Empty);
-                continue;
-            }
-
-            string remaining = paragraph;
-            while (remaining.Length > maxChars)
-            {
-                int breakAt = remaining.LastIndexOf(' ', maxChars);
-                if (breakAt <= 0)
-                {
-                    breakAt = maxChars;
-                }
-
-                lines.Add(remaining[..breakAt].TrimEnd());
-                remaining = remaining[breakAt..].TrimStart();
-            }
-
-            if (remaining.Length > 0)
-            {
-                lines.Add(remaining);
-            }
-        }
-
-        return lines;
-    }
 }

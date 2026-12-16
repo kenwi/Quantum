@@ -18,6 +18,12 @@ public sealed class StateVisualizer
     private Camera3D _camera;
     private HoverTarget? _hover;
     private readonly List<(Vector3 World, string Badge)> _badgeLabels = [];
+    private readonly List<(Vector3 World, string Text)> _ketWorld = [];
+    private readonly List<KetAnchor> _ketAnchors = [];
+
+    public readonly record struct KetAnchor(Vector2 Screen, string Text);
+
+    public IReadOnlyList<KetAnchor> KetAnchors => _ketAnchors;
 
     /// <summary>When set (enum name), pick that kind for demos/screenshots without moving the mouse.</summary>
     public string? ForceHoverKind { get; set; }
@@ -121,6 +127,7 @@ public sealed class StateVisualizer
         DrawFloorRing(qubits.Count);
 
         _badgeLabels.Clear();
+        _ketWorld.Clear();
         float originX = -0.5f * (qubits.Count - 1) * QubitLayout.SlotSpacing;
         for (int i = 0; i < qubits.Count; i++)
         {
@@ -129,7 +136,13 @@ public sealed class StateVisualizer
         }
 
         Raylib.EndMode3D();
-        DrawBadgeLetters();
+        _ketAnchors.Clear();
+        foreach ((Vector3 world, string text) in _ketWorld)
+        {
+            _ketAnchors.Add(new KetAnchor(Raylib.GetWorldToScreen(world, _camera), text));
+        }
+
+        DrawBadgeLetters(scene);
     }
 
     private static HoverTarget? Pick(List<HoverTarget> targets, Camera3D camera)
@@ -184,19 +197,93 @@ public sealed class StateVisualizer
         }
     }
 
-    private void DrawBadgeLetters()
+    private void DrawBadgeLetters(SceneState scene)
     {
+        int sw = Math.Max(1, Raylib.GetScreenWidth());
+        int sh = Math.Max(1, Raylib.GetScreenHeight());
+        Rectangle[] bands = [];
+        if (scene.ShowHud)
+        {
+            UiFrame.Metrics frame = UiFrame.Measure(Math.Max(1, scene.Qubits.Count));
+            float sx = sw / (float)frame.Width;
+            float sy = sh / (float)frame.Height;
+            Rectangle ScreenOf(Rectangle r) => new(r.X * sx, r.Y * sy, r.Width * sx, r.Height * sy);
+            bands =
+            [
+                new Rectangle(0, 0, sw, frame.Top * sy),
+                new Rectangle(0, sh - frame.Bottom * sy, sw, frame.Bottom * sy),
+                ScreenOf(frame.Tweak),
+                ScreenOf(frame.Live),
+            ];
+        }
+
         foreach ((Vector3 world, string badge) in _badgeLabels)
         {
             Vector2 screen = Raylib.GetWorldToScreen(world, _camera);
             int size = 28;
-            int tw = Raylib.MeasureText(badge, size);
-            int x = (int)screen.X - tw / 2;
-            int y = (int)screen.Y - size / 2;
-            Raylib.DrawRectangle(x - 6, y - 2, tw + 12, size + 4, new Color(16, 20, 30, 220));
-            Raylib.DrawText(badge, x, y, size, Palette.Title);
+            int tw = UiType.Width(badge, size);
+            var box = new Rectangle(screen.X - tw / 2f - 6f, screen.Y - size / 2f - 2f, tw + 12, size + 4);
+            if (scene.ShowHud && !PlaceOutside(ref box, bands, sw, sh))
+            {
+                continue;
+            }
+
+            int x = (int)box.X + 6;
+            int y = (int)box.Y + 2;
+            Raylib.DrawRectangle((int)box.X, (int)box.Y, (int)box.Width, (int)box.Height, new Color(16, 20, 30, 220));
+            UiType.Draw(badge, x, y, size, Palette.Title);
         }
     }
+
+    /// <summary>
+    /// Slide a screen-space label until it misses the HUD bands. Returns false when no clear spot remains.
+    /// </summary>
+    private static bool PlaceOutside(ref Rectangle box, Rectangle[] bands, int screenW, int screenH)
+    {
+        for (int pass = 0; pass < 6; pass++)
+        {
+            bool hit = false;
+            foreach (Rectangle band in bands)
+            {
+                if (!Overlaps(box, band))
+                {
+                    continue;
+                }
+
+                hit = true;
+                float cx = box.X + box.Width * 0.5f;
+                float cy = box.Y + box.Height * 0.5f;
+                float bcx = band.X + band.Width * 0.5f;
+                float bcy = band.Y + band.Height * 0.5f;
+                if (MathF.Abs(cy - bcy) >= MathF.Abs(cx - bcx))
+                {
+                    box.Y = cy < bcy ? band.Y - box.Height - 8f : band.Y + band.Height + 8f;
+                }
+                else
+                {
+                    box.X = cx < bcx ? band.X - box.Width - 8f : band.X + band.Width + 8f;
+                }
+            }
+
+            if (!hit)
+            {
+                return box.X >= 0 && box.Y >= 0 && box.X + box.Width <= screenW && box.Y + box.Height <= screenH;
+            }
+        }
+
+        foreach (Rectangle band in bands)
+        {
+            if (Overlaps(box, band))
+            {
+                return false;
+            }
+        }
+
+        return box.X >= 0 && box.Y >= 0 && box.X + box.Width <= screenW && box.Y + box.Height <= screenH;
+    }
+
+    private static bool Overlaps(Rectangle a, Rectangle b) =>
+        a.X < b.X + b.Width && a.X + a.Width > b.X && a.Y < b.Y + b.Height && a.Y + a.Height > b.Y;
 
     private void DrawBlochSphere(Vector3 center)
     {
@@ -287,6 +374,10 @@ public sealed class StateVisualizer
                 (float)view.Phase1,
                 IsHover(HoverKind.PhaseRing1) ? Palette.StateGlow : Palette.Amp1);
         }
+
+        // Standalone kets beside the columns, drawn later in Source Code Pro at body size.
+        _ketWorld.Add((origin + new Vector3(-0.78f, 1.55f, 0f), "|0>"));
+        _ketWorld.Add((origin + new Vector3(0.78f, 1.55f, 0f), "|1>"));
     }
 
     private void DrawGateChip(Vector3 center)

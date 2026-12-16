@@ -20,6 +20,7 @@ internal sealed class ControlPanel
     }
 
     private DragKind _drag;
+    private bool _dense;
     private Rectangle _thetaTrack;
     private Rectangle _phiTrack;
     private Rectangle _btnX;
@@ -37,7 +38,7 @@ internal sealed class ControlPanel
     {
         _uiMouse = uiMouse;
         WantsMouse = false;
-        Layout();
+        Layout(UiFrame.Measure(tour.LiveCount));
 
         bool down = Raylib.IsMouseButtonDown(MouseButton.Left);
         bool pressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
@@ -152,47 +153,59 @@ internal sealed class ControlPanel
 
     public void Draw(SceneState scene)
     {
-        Layout();
-        const int panelW = 340;
-        const int panelH = 250;
-        int x = 20;
-        int y = UiCanvas.DesignHeight - 110 - panelH - 8;
+        UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count);
+        Layout(frame);
+        Rectangle panel = frame.Tweak;
+        int x = (int)panel.X;
+        int y = (int)panel.Y;
+        int panelW = (int)panel.Width;
+        bool compact = _dense || panel.Height < 200;
+        int titleSize = compact ? 16 : 20;
+        int bodySize = compact ? 13 : 16;
 
-        Raylib.DrawRectangle(x, y, panelW, panelH, Palette.Panel);
-        Raylib.DrawRectangleLines(x, y, panelW, panelH, Palette.Grid);
-        Raylib.DrawText("Tweak state", x + 14, y + 10, 22, Palette.Accent);
-
-        string mode = scene.Paused ? "PAUSED - manual" : "AUTO play";
-        if (scene.Edited)
-        {
-            mode += " (edited)";
-        }
-
-        Raylib.DrawText(mode, x + 14, y + 36, 18, scene.Paused ? Palette.State : Palette.Body);
-
-        DrawButton(_btnPrev, "< Prev");
-        DrawButton(_btnPause, scene.Paused ? "Play" : "Pause");
-        DrawButton(_btnNext, "Next >");
+        Raylib.DrawRectangleRec(panel, Palette.Panel);
+        Raylib.DrawRectangleLines(x, y, panelW, (int)panel.Height, Palette.Grid);
+        UiType.Draw("Tweak state", x + 12, y + 6, titleSize, Palette.Accent);
 
         string active = scene.Qubits.Count == 0
             ? "no qubit"
-            : $"editing {scene.Qubits[Math.Clamp(scene.ActiveQubit, 0, scene.Qubits.Count - 1)].Label}";
-        Raylib.DrawText(active, x + 14, y + 88, 18, Palette.Title);
+            : scene.Qubits[Math.Clamp(scene.ActiveQubit, 0, scene.Qubits.Count - 1)].Label;
+        string mode = scene.Paused ? "Manual" : "Auto";
+        if (scene.Edited)
+        {
+            mode += ", edited";
+        }
+
+        mode += $"  {active}";
+        if (!compact)
+        {
+            UiType.Draw(
+                UiFrame.Fit(mode, bodySize, panelW - 24, UiFace.Regular),
+                x + 12,
+                y + 6 + titleSize + 2,
+                bodySize,
+                scene.Paused ? Palette.State : Palette.Body,
+                UiFace.Regular);
+        }
+
+        DrawButton(_btnPrev, "Prev");
+        DrawButton(_btnPause, scene.Paused ? "Play" : "Pause");
+        DrawButton(_btnNext, "Next");
 
         double p0 = Math.Cos(scene.Theta * 0.5);
         p0 *= p0;
         DrawSlider(
             _thetaTrack,
-            "theta (polar)  0=|0> .. pi=|1>",
+            "theta",
             (float)(scene.Theta / Math.PI),
-            $"theta={scene.Theta:0.00}  P(0)~{p0:0.000}");
+            $"{scene.Theta:0.00}   P(0) {p0:0.000}");
 
         string phiValue = scene.PhiDefined
-            ? $"phi={scene.Phi:0.00}  (0 = red axis, track ends = opposite side)"
-            : "phi has no effect straight up or down";
+            ? $"{scene.Phi:0.00}   0 = +X"
+            : "unused at the poles";
         DrawSlider(
             _phiTrack,
-            "phi: spin the arrow around the equator (no effect straight up or down)",
+            "phi",
             scene.PhiDefined ? (float)((scene.Phi + Math.PI) / Math.Tau) : 0.5f,
             phiValue);
 
@@ -200,43 +213,73 @@ internal sealed class ControlPanel
         DrawButton(_btnH, "H");
         DrawButton(_btnM, "M");
         DrawButton(_btnReload, "Reload");
-
-        Raylib.DrawText(
-            "Tab wire  Q/E theta  A/D phi  X/M keys  H btn gate",
-            x + 14,
-            y + panelH - 22,
-            14,
-            Palette.Dim);
     }
 
-    private void Layout()
+    private void Layout(UiFrame.Metrics frame)
     {
-        const int panelW = 340;
-        int x = 20;
-        int y = UiCanvas.DesignHeight - 110 - 250 - 8;
+        Rectangle panel = frame.Tweak;
+        int x = (int)panel.X + 12;
+        int w = (int)panel.Width - 24;
+        _dense = panel.Height < 176;
+        bool compact = _dense || panel.Height < 210;
+        int titleSize = compact ? 16 : 20;
+        int bodySize = compact ? 13 : 16;
+        int btnH = compact ? 20 : 26;
+        int gap = 6;
 
-        _btnPrev = new Rectangle(x + 14, y + 58, 90, 26);
-        _btnPause = new Rectangle(x + 114, y + 58, 100, 26);
-        _btnNext = new Rectangle(x + 224, y + 58, 100, 26);
+        // Dense panels keep the wire name on the title row, so the buttons start sooner.
+        int y = (int)panel.Y + 6 + titleSize + (compact ? 6 : 2 + bodySize + 6);
+        int btnW = (w - gap * 2) / 3;
+        _btnPrev = new Rectangle(x, y, btnW, btnH);
+        _btnPause = new Rectangle(x + btnW + gap, y, btnW, btnH);
+        _btnNext = new Rectangle(x + (btnW + gap) * 2, y, w - (btnW + gap) * 2, btnH);
 
-        _thetaTrack = new Rectangle(x + 14, y + 130, panelW - 28, 14);
-        _phiTrack = new Rectangle(x + 14, y + 178, panelW - 28, 14);
+        int trackH = compact ? 8 : 12;
+        int labelSize = compact ? 12 : 15;
+        int sliderStep = labelSize + 2 + trackH + (compact ? 6 : 10);
+        int thetaTrackY = (int)_btnPrev.Y + btnH + labelSize + 6;
+        int phiTrackY = thetaTrackY + sliderStep;
+        int gateY = phiTrackY + trackH + (compact ? 6 : 12);
+        int panelBottom = (int)panel.Y + (int)panel.Height - 6;
+        if (gateY + btnH > panelBottom)
+        {
+            int minStep = labelSize + 2 + trackH + 2;
+            thetaTrackY = (int)_btnPrev.Y + btnH + labelSize + 4;
+            phiTrackY = thetaTrackY + minStep;
+            gateY = phiTrackY + trackH + 4;
+            if (gateY + btnH > panelBottom)
+            {
+                gateY = Math.Max(phiTrackY + trackH + 4, panelBottom - btnH);
+            }
+        }
 
-        _btnX = new Rectangle(x + 14, y + 204, 50, 26);
-        _btnH = new Rectangle(x + 72, y + 204, 50, 26);
-        _btnM = new Rectangle(x + 130, y + 204, 50, 26);
-        _btnReload = new Rectangle(x + 190, y + 204, 134, 26);
+        _thetaTrack = new Rectangle(x, thetaTrackY, w, trackH);
+        _phiTrack = new Rectangle(x, phiTrackY, w, trackH);
+
+        int gateGap = 6;
+        int small = Math.Max(36, (w - gateGap * 3) / 5);
+        int reloadW = w - (small + gateGap) * 3;
+        _btnX = new Rectangle(x, gateY, small, btnH);
+        _btnH = new Rectangle(x + small + gateGap, gateY, small, btnH);
+        _btnM = new Rectangle(x + (small + gateGap) * 2, gateY, small, btnH);
+        _btnReload = new Rectangle(x + (small + gateGap) * 3, gateY, reloadW, btnH);
     }
 
     private static void DrawSlider(Rectangle track, string label, float t01, string value)
     {
         t01 = Math.Clamp(t01, 0f, 1f);
-        Raylib.DrawText(label, (int)track.X, (int)track.Y - 18, 16, Palette.Body);
+        int labelSize = track.Height < 12 ? 12 : 15;
+        int labelY = (int)track.Y - labelSize - 2;
+        int labelWidth = UiType.Width(label, labelSize);
+        int valueMax = Math.Max(24, (int)track.Width - labelWidth - 12);
+        string fitted = UiFrame.Fit(value, labelSize, valueMax);
+        int valueWidth = UiType.Width(fitted, labelSize);
+        UiType.Draw(label, (int)track.X, labelY, labelSize, Palette.Body);
+        UiType.Draw(fitted, (int)(track.X + track.Width - valueWidth), labelY, labelSize, Palette.Dim);
         Raylib.DrawRectangleRec(track, new Color(40, 46, 60, 255));
         float knobX = track.X + t01 * track.Width;
         Raylib.DrawRectangle((int)track.X, (int)track.Y, (int)(t01 * track.Width), (int)track.Height, Palette.Amp0);
-        Raylib.DrawCircle((int)knobX, (int)(track.Y + track.Height * 0.5f), 9f, Palette.StateGlow);
-        Raylib.DrawText(value, (int)track.X, (int)(track.Y + track.Height + 2), 14, Palette.Dim);
+        Raylib.DrawCircle((int)knobX, (int)(track.Y + track.Height * 0.5f), track.Height < 12 ? 6f : 8f, Palette.StateGlow);
     }
 
     private void DrawButton(Rectangle rect, string label)
@@ -244,8 +287,8 @@ internal sealed class ControlPanel
         bool hot = Contains(rect, _uiMouse);
         Raylib.DrawRectangleRec(rect, hot ? new Color(48, 58, 78, 255) : new Color(32, 40, 56, 255));
         Raylib.DrawRectangleLinesEx(rect, 1, Palette.Accent);
-        int tw = Raylib.MeasureText(label, 18);
-        Raylib.DrawText(
+        int tw = UiType.Width(label, 18);
+        UiType.Draw(
             label,
             (int)(rect.X + (rect.Width - tw) * 0.5f),
             (int)(rect.Y + 4),

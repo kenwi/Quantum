@@ -34,6 +34,8 @@ Quantum.slnx        solution
 
 `Quantum.Game` may use `Rayforge.Core` and `Raylib-cs` only. It must not reference Blazor, JS interop, `Rayforge.Web`, or `Rayforge.Desktop`. Use `Context.IsBrowser` for platform differences; do not add `#if BROWSER`.
 
+HUD titles, buttons, the footer, and lesson popups use Source Sans 3 Regular and Semibold (Paul D. Hunt, Adobe). Standalone `|0>` and `|1>` labels use Source Code Pro Regular at the popup body size. Both families are under the SIL Open Font License 1.1, with Reserved Font Name "Source". The license text and the copyright notice ship in `Assets/fonts/` next to the files.
+
 ### Vertical slices inside `Quantum.Game/`
 
 | Slice | Folder | Responsibility |
@@ -69,7 +71,7 @@ The desktop host opens a 1440x900 window. The web host prints a DevServer URL.
 | R | Reset tour to first example |
 | U / Reload | Restore current example setup (drop edits) |
 
-Auto-play shows a progress bar under the title. Stepping or editing always enters manual mode.
+Auto-play shows a progress bar under the title. Each example stays on screen for 12 to 18 seconds, then advances. SPACE still pauses, and stepping or editing still enters manual mode.
 
 Shared scrollable popup (ELI5 or Help): mouse wheel, Up/Down (or J/K), PgUp/PgDn, Home/End scroll; I/H or Esc closes. Only one popup is open at a time.
 

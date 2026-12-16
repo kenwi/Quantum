@@ -14,5 +14,5 @@ public sealed class ExampleStep
     public required string Eli5 { get; init; }
 
     public Action? OnEnter { get; init; }
-    public float HoldSeconds { get; init; } = 3.2f;
+    public float HoldSeconds { get; init; } = 12f;
 }

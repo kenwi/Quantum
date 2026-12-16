@@ -354,7 +354,7 @@ public sealed class ExampleTour
                     "Here it is sure 0. The arrow on the sphere points straight up. The arrow stays on the surface.\n\n" +
                     "If you measure now, you always get 0. The tall blue column is that certainty.\n\n" +
                     "Drag the theta slider from the left (arrow up, sure 0) toward the right (arrow down, sure 1).",
-                HoldSeconds = 3.0f,
+                HoldSeconds = 12f,
                 OnEnter = () => SetLive(("q0", Qubit.Zero, null)),
             },
             new ExampleStep
@@ -364,7 +364,7 @@ public sealed class ExampleTour
                 Explanation = "alpha=0, beta=1. Arrow straight down. P(1)=1.",
                 Eli5 =
                     "Same idea, now sure 1. The arrow points straight down. Measure and you always get 1.",
-                HoldSeconds = 3.0f,
+                HoldSeconds = 12f,
                 OnEnter = () => SetLive(("q0", Qubit.One, null)),
             },
             new ExampleStep
@@ -376,7 +376,7 @@ public sealed class ExampleTour
                     "This picture is already the result: sure 1, arrow down. Press the X button and the arrow goes up to sure 0. " +
                     "Press X again and it comes back down. That swap is the whole effect on a sure 0 or a sure 1. " +
                     "On the fifty-fifty state that points along the red axis, X leaves the arrow where it is.",
-                HoldSeconds = 3.6f,
+                HoldSeconds = 14f,
                 OnEnter = () => SetLive(("after X", Qubit.Zero.Apply(PauliX.Instance), "X")),
             },
             new ExampleStep
@@ -393,7 +393,7 @@ public sealed class ExampleTour
                     "Press H again and you return to this fifty-fifty picture. Use the on-screen H button. The H key opens Help.\n\n" +
                     "While the mix is live, drag phi to spin the tip around the equator without changing the column heights. " +
                     "Phi does this only away from the poles. If the arrow is straight up or straight down, phi has nothing to spin.",
-                HoldSeconds = 4.0f,
+                HoldSeconds = 16f,
                 OnEnter = () => SetLive(("H|0>", Qubit.Zero.Apply(Hadamard.Instance), "H")),
             },
             new ExampleStep
@@ -407,7 +407,7 @@ public sealed class ExampleTour
                     "Before the snap the two columns were equal, so 0 and 1 each had chance one half. " +
                     "The chance is the square of the size of each amplitude, which is why the columns read 0.5 when the printed amplitudes look like 0.707. " +
                     "Reload repeats this same draw of 1. To roll for yourself, go back to the Hadamard slide and press M there.",
-                HoldSeconds = 4.2f,
+                HoldSeconds = 16f,
                 OnEnter = () =>
                 {
                     var bit = Qubit.Zero.Apply(Hadamard.Instance);
@@ -425,7 +425,7 @@ public sealed class ExampleTour
                     "Doing Hadamard twice puts the state back. This picture is that return: sure 1, arrow down, same as the sure-1 slide. " +
                     "The middle step is next: one Hadamard on sure 1 points the arrow to the far side of the equator, still fifty-fifty. " +
                     "Press H once here to see that middle. Press H again and the arrow comes back down.",
-                HoldSeconds = 4.0f,
+                HoldSeconds = 16f,
                 OnEnter = () => SetLive(("H H|1>", Qubit.One.Apply(Hadamard.Instance).Apply(Hadamard.Instance), null)),
             },
             new ExampleStep
@@ -438,7 +438,7 @@ public sealed class ExampleTour
                     "The new part is a minus sign, called a phase. You do not see it in the columns. " +
                     "You see it as the arrow sitting on the opposite side of the equator. " +
                     "Press H here and you land on sure 1. Press H on the mix that points along the red axis and you land on sure 0.",
-                HoldSeconds = 3.6f,
+                HoldSeconds = 14f,
                 OnEnter = () => SetLive(("H|1>", Qubit.One.Apply(Hadamard.Instance), "H")),
             },
             new ExampleStep
@@ -451,7 +451,7 @@ public sealed class ExampleTour
                     "The one labeled q[1] is sure 1: arrow down, pink column only. " +
                     "Tab picks which label the sliders and buttons edit. Editing one does not change the other. " +
                     "They are not tangled together.",
-                HoldSeconds = 4.5f,
+                HoldSeconds = 18f,
                 OnEnter = () => SetLive(
                     ("q[0]", Qubit.Zero.Apply(Hadamard.Instance), "H"),
                     ("q[1]", Qubit.Zero.Apply(PauliX.Instance), "X")),
@@ -466,7 +466,7 @@ public sealed class ExampleTour
                     "This frozen run shows the pair 0, 1. Reload repeats that pair. The wires still do not affect each other. " +
                     "Entanglement, where measuring one changes the other, is not in this register. " +
                     "To roll q[0] again: Tab to q[0], press H to rebuild the mix, then press M.",
-                HoldSeconds = 4.5f,
+                HoldSeconds = 18f,
                 OnEnter = () =>
                 {
                     var q0 = Qubit.Zero.Apply(Hadamard.Instance);
@@ -488,7 +488,7 @@ public sealed class ExampleTour
                     "The difference is phase: one arrow on +X (|+>), one on -X (|->). " +
                     "Tab selects which sphere you edit. Drag phi and that arrow walks around the equator. " +
                     "The columns stay equal the whole way. The other sphere stays put until you Tab to it.",
-                HoldSeconds = 4.0f,
+                HoldSeconds = 16f,
                 OnEnter = () => SetLive(("|+>", Qubit.Plus, null), ("|->", Qubit.Minus, null)),
             },
         ];
