@@ -30,6 +30,26 @@ public sealed class CircuitGrid
 
     public bool Open { get; private set; }
 
+    public readonly record struct WireReadout(float X, float Y, float Z, double P0, double P1)
+    {
+        public float Length => MathF.Sqrt(X * X + Y * Y + Z * Z);
+    }
+
+    public readonly record struct ColumnReadout(
+        WireReadout Top,
+        WireReadout Bottom,
+        double P00,
+        double P01,
+        double P10,
+        double P11);
+
+    public enum Drop
+    {
+        H,
+        X,
+        Cnot,
+    }
+
     public Op Cell(int wire, int column) => _cells[wire, column];
 
     public void Enter(ExampleTour tour)
@@ -90,22 +110,77 @@ public sealed class CircuitGrid
         _armColumn = column;
     }
 
+    /// <summary>Drop a palette gate onto a wire. CNOT uses that wire as control and the other as target.</summary>
+    public void DropOn(int wire, int column, Drop drop)
+    {
+        if (wire is < 0 or >= Wires || column is < 0 or >= Columns)
+        {
+            return;
+        }
+
+        Disarm();
+        if (drop == Drop.Cnot)
+        {
+            int other = wire == 0 ? 1 : 0;
+            ClearColumn(column);
+            _cells[wire, column] = Op.Control;
+            _cells[other, column] = Op.Target;
+            return;
+        }
+
+        if (ColumnIsCnot(column))
+        {
+            ClearColumn(column);
+        }
+
+        _cells[wire, column] = drop == Drop.H ? Op.H : Op.X;
+    }
+
     public StateVector Run()
     {
-        StateVector state = StateVector.FromProduct(Qubit.Zero, Qubit.Zero);
+        StateVector state = Fresh();
         for (int column = 0; column < Columns; column++)
         {
-            if (TryCnot(column, out int control, out int target))
-            {
-                Cnot.Apply(state, control, target);
-                continue;
-            }
-
-            ApplySingle(state, 0, column);
-            ApplySingle(state, 1, column);
+            ApplyColumn(state, column);
         }
 
         return state;
+    }
+
+    /// <summary>State after each column, left to right, starting from sure 0.</summary>
+    public ColumnReadout[] Readouts()
+    {
+        var readouts = new ColumnReadout[Columns];
+        StateVector state = Fresh();
+        for (int column = 0; column < Columns; column++)
+        {
+            ApplyColumn(state, column);
+            (double p0, double p1, double x, double y, double z) = state.Reduced(0);
+            (double q0, double q1, double x1, double y1, double z1) = state.Reduced(1);
+            readouts[column] = new ColumnReadout(
+                new WireReadout((float)x, (float)y, (float)z, p0, p1),
+                new WireReadout((float)x1, (float)y1, (float)z1, q0, q1),
+                state.Probability(0),
+                state.Probability(1),
+                state.Probability(2),
+                state.Probability(3));
+        }
+
+        return readouts;
+    }
+
+    private static StateVector Fresh() => StateVector.FromProduct(Qubit.Zero, Qubit.Zero);
+
+    private void ApplyColumn(StateVector state, int column)
+    {
+        if (TryCnot(column, out int control, out int target))
+        {
+            Cnot.Apply(state, control, target);
+            return;
+        }
+
+        ApplySingle(state, 0, column);
+        ApplySingle(state, 1, column);
     }
 
     public SceneState BuildScene(SceneState tour)
@@ -147,9 +222,9 @@ public sealed class CircuitGrid
         {
             Title = "Circuit",
             Subtitle = "Two wires, left to right",
-            Explanation = "Starts from sure 0. Empty cells do nothing. H then CNOT is a Bell pair.",
+            Explanation = "Each column shows the state so far. The spheres are the state after the last column.",
             Eli5 =
-                "Each row is a wire. Time moves left to right. Click a cell to cycle empty, H, and X. Click a cell, then the other wire in that same column, to place CNOT: the first click is the control, the second is the target. Click a CNOT column again to clear it. Clear empties the whole grid. The spheres and bars are the state after the last column.",
+                "The grid stays on screen. Each row is a wire and time moves left to right. Beside every column is the state after that column: a small Bloch disk for each wire, and four bars for the pair chances 00, 01, 10, and 11. Drag H, X, or CX from the palette onto a cell. A click still cycles empty, H, and X. Two clicks in one column still place CNOT, control then target. Clear empties the grid.",
             Qubits = qubits,
             ExampleCount = 0,
             Paused = true,

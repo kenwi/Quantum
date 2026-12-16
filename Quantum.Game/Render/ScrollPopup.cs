@@ -48,7 +48,7 @@ internal sealed class ScrollPopup
         "  H gate button   Hadamard (keyboard H opens Help)\n" +
         "  S gate button   Quarter turn around Z (keyboard S saves a screenshot)\n" +
         "  Red button   Red-axis question on both wires of an entangled pair\n" +
-        "  Circuit button   Two-wire grid. Click for H or X. Two clicks in a column place CNOT\n" +
+        "  Circuit button   Two-wire grid. Drag H, X, or CX. Each column shows the state so far\n" +
         "\n" +
         "UI and camera\n" +
         "  F / HUD chip   Hide or show 2D HUD + hover tips (clean 3D)\n" +
