@@ -30,7 +30,9 @@ internal sealed class CircuitPanel
     private Rectangle _palCx;
     private Rectangle _palSphere;
     private Rectangle _btnRow;
+    private Rectangle _btnRowRemove;
     private Rectangle _btnCol;
+    private Rectangle _btnColRemove;
     private Rectangle[,] _cells = new Rectangle[2, 4];
     private Rectangle[] _starts = new Rectangle[2];
     private DragKind _drag;
@@ -147,10 +149,24 @@ internal sealed class CircuitPanel
             return;
         }
 
+        if (Contains(_btnRowRemove, uiMouse))
+        {
+            WantsMouse = true;
+            _grid.RemoveWire();
+            return;
+        }
+
         if (Contains(_btnCol, uiMouse))
         {
             WantsMouse = true;
             _grid.AddColumn();
+            return;
+        }
+
+        if (Contains(_btnColRemove, uiMouse))
+        {
+            WantsMouse = true;
+            _grid.RemoveColumn();
             return;
         }
 
@@ -192,17 +208,9 @@ internal sealed class CircuitPanel
         DrawButton(_palCx, "CX", false);
         DrawButton(_palSphere, "Sphere", false);
         DrawButton(_btnRow, "+row", false);
+        DrawButton(_btnRowRemove, "-row", false, _grid.WireCount > 1);
         DrawButton(_btnCol, "+col", false);
-
-        int hintX = (int)_btnCol.X + (int)_btnCol.Width + 10;
-        int hintW = Math.Max(40, (int)_band.X + (int)_band.Width - hintX - 8);
-        UiType.Draw(
-            UiFrame.Fit("Drag a gate or a sphere onto a cell.", bodySize, hintW, UiFace.Regular),
-            hintX,
-            (int)_btnCircuit.Y + 4,
-            bodySize,
-            Palette.Body,
-            UiFace.Regular);
+        DrawButton(_btnColRemove, "-col", false, _grid.ColumnCount > 1);
 
         for (int wire = 0; wire < _grid.WireCount; wire++)
         {
@@ -310,7 +318,9 @@ internal sealed class CircuitPanel
             ("cx", _palCx, "CNOT. The cell you drop on is the control. The next row is the target."),
             ("sphere", _palSphere, "Bloch sphere. Drop it on a cell to draw that wire's state there."),
             ("row", _btnRow, "Add a wire. The new row starts as sure 0."),
+            ("row-remove", _btnRowRemove, "Remove the last wire. The last remaining row stays."),
             ("col", _btnCol, "Add a column on the right."),
+            ("col-remove", _btnColRemove, "Remove the last column. The last remaining column stays."),
         ];
         foreach ((string key, Rectangle rect, string text) in tools)
         {
@@ -431,8 +441,11 @@ internal sealed class CircuitPanel
         _palX = new Rectangle(palX + palW + gap, y, palW, btnH);
         _palCx = new Rectangle(palX + (palW + gap) * 2, y, palW + 8, btnH);
         _palSphere = new Rectangle((int)_palCx.X + palW + 8 + gap, y, compact ? 58 : 72, btnH);
-        _btnRow = new Rectangle((int)_palSphere.X + (int)_palSphere.Width + gap, y, compact ? 48 : 58, btnH);
-        _btnCol = new Rectangle((int)_btnRow.X + (int)_btnRow.Width + gap, y, compact ? 48 : 58, btnH);
+        int growW = compact ? 48 : 58;
+        _btnRow = new Rectangle((int)_palSphere.X + (int)_palSphere.Width + gap, y, growW, btnH);
+        _btnRowRemove = new Rectangle((int)_btnRow.X + growW + gap, y, growW, btnH);
+        _btnCol = new Rectangle((int)_btnRowRemove.X + growW + gap, y, growW, btnH);
+        _btnColRemove = new Rectangle((int)_btnCol.X + growW + gap, y, growW, btnH);
 
         int labelW = 28;
         int stateW = compact ? 40 : 48;
@@ -527,11 +540,14 @@ internal sealed class CircuitPanel
         }
     }
 
-    private static void DrawButton(Rectangle rect, string label, bool selected)
+    private static void DrawButton(Rectangle rect, string label, bool selected, bool enabled = true)
     {
-        Color fill = selected ? new Color(36, 64, 58, 255) : new Color(32, 40, 56, 255);
+        Color fill = !enabled
+            ? new Color(24, 28, 36, 255)
+            : selected ? new Color(36, 64, 58, 255) : new Color(32, 40, 56, 255);
+        Color ink = enabled ? Palette.Accent : Palette.Dim;
         Raylib.DrawRectangleRec(rect, fill);
-        Raylib.DrawRectangleLinesEx(rect, 1, Palette.Accent);
+        Raylib.DrawRectangleLinesEx(rect, 1, ink);
         int size = rect.Width < 48 ? 14 : 16;
         int tw = UiType.Width(label, size);
         UiType.Draw(
@@ -539,7 +555,7 @@ internal sealed class CircuitPanel
             (int)(rect.X + (rect.Width - tw) * 0.5f),
             (int)(rect.Y + Math.Max(2, (rect.Height - size) * 0.5f)),
             size,
-            Palette.Title);
+            enabled ? Palette.Title : Palette.Dim);
     }
 
     private static bool Contains(Rectangle rect, Vector2 point) =>

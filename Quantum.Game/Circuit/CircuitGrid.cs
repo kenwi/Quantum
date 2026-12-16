@@ -103,6 +103,31 @@ public sealed class CircuitGrid
         WireCount++;
     }
 
+    public void RemoveWire()
+    {
+        if (WireCount <= 1)
+        {
+            return;
+        }
+
+        int drop = WireCount - 1;
+        for (int column = 0; column < ColumnCount; column++)
+        {
+            if (_cells[drop, column] is Op.Control or Op.Target)
+            {
+                ClearCnot(column);
+            }
+        }
+
+        var next = new Op[WireCount - 1, ColumnCount];
+        CopyInto(next);
+        _cells = next;
+        var starts = new Start[WireCount - 1];
+        Array.Copy(_initial, starts, WireCount - 1);
+        _initial = starts;
+        WireCount--;
+    }
+
     public void AddColumn()
     {
         if (ColumnCount >= MaxColumns)
@@ -114,6 +139,19 @@ public sealed class CircuitGrid
         CopyInto(next);
         _cells = next;
         ColumnCount++;
+    }
+
+    public void RemoveColumn()
+    {
+        if (ColumnCount <= 1)
+        {
+            return;
+        }
+
+        var next = new Op[WireCount, ColumnCount - 1];
+        CopyInto(next);
+        _cells = next;
+        ColumnCount--;
     }
 
     public void Clear()
@@ -219,7 +257,7 @@ public sealed class CircuitGrid
             CircuitColumnCount = ColumnCount,
             CircuitMarks = marks,
             Eli5 =
-                "The grid starts empty. Drag H, X, CX, or a sphere onto a cell. A gate shows up in that cell and as a block in the 3D grid. A sphere shows the state of that wire after the gates to its left. Each row has a starting state. +row and +col grow the grid.",
+                "The grid starts empty. Drag H, X, CX, or a sphere onto a cell. A gate shows up in that cell and as a block in the 3D grid. A sphere shows the state of that wire after the gates to its left. Each row has a starting state. +row and +col grow the grid. -row and -col shrink it, and the last row and the last column stay.",
             Qubits = qubits,
             ExampleCount = 0,
             Paused = true,
@@ -437,9 +475,11 @@ public sealed class CircuitGrid
 
     private void CopyInto(Op[,] next)
     {
-        for (int wire = 0; wire < WireCount; wire++)
+        int wires = Math.Min(WireCount, next.GetLength(0));
+        int columns = Math.Min(ColumnCount, next.GetLength(1));
+        for (int wire = 0; wire < wires; wire++)
         {
-            for (int column = 0; column < ColumnCount; column++)
+            for (int column = 0; column < columns; column++)
             {
                 next[wire, column] = _cells[wire, column];
             }
