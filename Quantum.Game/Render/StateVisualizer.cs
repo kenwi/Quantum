@@ -139,7 +139,7 @@ public sealed class StateVisualizer
 
         if (scene.Joint is { Length: 4 } joint)
         {
-            DrawJointBars(joint);
+            DrawJointBars(joint, scene.Qubits.Count);
         }
 
         Raylib.EndMode3D();
@@ -206,7 +206,8 @@ public sealed class StateVisualizer
             DrawStateVector(center, bloch);
         }
 
-        DrawAmplitudeColumns(origin + QubitLayout.ColumnOffset, view, index);
+        Vector3 columns = RaiseAboveHud(origin + QubitLayout.ColumnOffset, scene.Qubits.Count);
+        DrawAmplitudeColumns(columns, view, index);
 
         if (!string.IsNullOrEmpty(view.GateBadge))
         {
@@ -417,9 +418,38 @@ public sealed class StateVisualizer
         Raylib.DrawCubeV(c, new Vector3(0.22f, h, 0.22f), Raylib.Fade(color, 0.45f));
     }
 
-    private void DrawJointBars(double[] joint)
+    private Vector3 RaiseAboveHud(Vector3 world, int qubitCount)
     {
-        Vector3 origin = new(0f, 1.45f, 1.05f);
+        if (qubitCount <= 0)
+        {
+            return world;
+        }
+
+        UiFrame.Metrics frame = UiFrame.Measure(qubitCount);
+        int screenH = Math.Max(1, Raylib.GetScreenHeight());
+        float tweakTop = frame.Tweak.Y / frame.Height * screenH;
+        float footerTop = (frame.Height - frame.Bottom) / (float)frame.Height * screenH;
+        float limit = MathF.Min(tweakTop, footerTop) - 16f;
+
+        // The near bottom corner is what lands in the tweak panel.
+        var front = new Vector3(0f, 0f, 0.35f);
+        for (int step = 0; step < 16; step++)
+        {
+            Vector2 screen = Raylib.GetWorldToScreen(world + front, _camera);
+            if (screen.Y <= limit)
+            {
+                break;
+            }
+
+            world.Y += 0.22f;
+        }
+
+        return world;
+    }
+
+    private void DrawJointBars(double[] joint, int qubitCount)
+    {
+        Vector3 origin = RaiseAboveHud(new Vector3(0f, 1.45f, 1.05f), qubitCount);
         string[] names = ["00", "01", "10", "11"];
         for (int i = 0; i < 4; i++)
         {
