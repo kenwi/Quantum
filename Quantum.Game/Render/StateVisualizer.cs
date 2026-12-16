@@ -20,6 +20,7 @@ public sealed class StateVisualizer
     private readonly List<(Vector3 World, string Badge)> _badgeLabels = [];
     private readonly List<(Vector3 World, string Text, int Wire, int Outcome)> _ketWorld = [];
     private readonly List<(Vector3 World, string Text)> _jointLabels = [];
+    private readonly List<Vector3> _centerDots = [];
     private readonly List<KetAnchor> _ketAnchors = [];
 
     public readonly record struct KetAnchor(Vector2 Screen, string Text, int Wire, int Outcome);
@@ -130,6 +131,7 @@ public sealed class StateVisualizer
         _badgeLabels.Clear();
         _ketWorld.Clear();
         _jointLabels.Clear();
+        _centerDots.Clear();
         float originX = -0.5f * (qubits.Count - 1) * QubitLayout.SlotSpacing;
         for (int i = 0; i < qubits.Count; i++)
         {
@@ -139,10 +141,17 @@ public sealed class StateVisualizer
 
         if (scene.Joint is { Length: 4 } joint)
         {
-            DrawJointBars(joint);
+            float jointX = originX + (scene.JointWire + 0.5f) * QubitLayout.SlotSpacing;
+            DrawJointBars(joint, jointX, scene.PairCounts);
         }
 
         Raylib.EndMode3D();
+        foreach (Vector3 dot in _centerDots)
+        {
+            Vector2 screen = Raylib.GetWorldToScreen(dot, _camera);
+            Raylib.DrawCircleV(screen, 11f, Palette.StateGlow);
+            Raylib.DrawCircleLinesV(screen, 13f, Palette.State);
+        }
         _ketAnchors.Clear();
         foreach ((Vector3 world, string text, int wire, int outcome) in _ketWorld)
         {
@@ -201,7 +210,12 @@ public sealed class StateVisualizer
             bloch = BlochVector.Slerp(scene.MotionFrom, scene.MotionTo, scene.MotionT);
         }
 
-        if (!view.Mixed && bloch.Length > 0.05f)
+        if (view.Mixed)
+        {
+            // Drawn in screen space after the glass sphere, which would hide a 3D dot.
+            _centerDots.Add(center);
+        }
+        else if (bloch.Length > 0.05f)
         {
             DrawStateVector(center, bloch);
         }
@@ -417,10 +431,10 @@ public sealed class StateVisualizer
         Raylib.DrawCubeV(c, new Vector3(0.22f, h, 0.22f), Raylib.Fade(color, 0.45f));
     }
 
-    private void DrawJointBars(double[] joint)
+    private void DrawJointBars(double[] joint, float anchorX, int[]? counts)
     {
         // Bases sit on the floor grid. Height grows up from y = 0 and does not follow the camera.
-        Vector3 origin = new(0f, 0f, 1.05f);
+        Vector3 origin = new(anchorX, 0f, 1.05f);
         string[] names = ["00", "01", "10", "11"];
         for (int i = 0; i < 4; i++)
         {
@@ -434,7 +448,10 @@ public sealed class StateVisualizer
                 Raylib.DrawCubeWiresV(c, new Vector3(0.32f, h, 0.32f), Raylib.Fade(Color.White, 0.35f));
             }
 
-            _jointLabels.Add((origin + new Vector3(x, Math.Max(h, 0.08f) + 0.28f, 0f), names[i]));
+            string caption = counts is { Length: 4 }
+                ? $"{names[i]} {counts[i]}"
+                : names[i];
+            _jointLabels.Add((origin + new Vector3(x, Math.Max(h, 0.08f) + 0.28f, 0f), caption));
         }
     }
 

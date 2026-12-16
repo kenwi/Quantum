@@ -46,6 +46,8 @@ internal sealed class ScrollPopup
         "  G   Global phase times i (rings turn, arrow stays)\n" +
         "  C   CNOT from the selected wire to the other (two-qubit vector)\n" +
         "  H gate button   Hadamard (keyboard H opens Help)\n" +
+        "  S gate button   Quarter turn around Z (keyboard S saves a screenshot)\n" +
+        "  Red button   Red-axis question on both wires of an entangled pair\n" +
         "\n" +
         "UI and camera\n" +
         "  F / HUD chip   Hide or show 2D HUD + hover tips (clean 3D)\n" +

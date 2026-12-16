@@ -26,6 +26,9 @@ public sealed class ExampleTour
     private int _active;
     private string? _outcomeNote;
     private StateVector? _vector;
+    private int _spanStart;
+    private int[]? _pairCounts;
+    private bool _teleport;
     private readonly List<IQubit?> _preceding = [];
     private bool _showShots;
     private int _shotWire;
@@ -200,6 +203,14 @@ public sealed class ExampleTour
         }
 
         CommitMotion();
+        if (_teleport)
+        {
+            RunTeleport(theta, phi);
+            _edited = true;
+            _paused = true;
+            return;
+        }
+
         _vector = null;
         _live[_active] = Qubit.FromBloch(theta, phi);
         if (_active < _badges.Count)
@@ -238,9 +249,9 @@ public sealed class ExampleTour
 
         CommitMotion();
         BlochVector from = CurrentBloch(_active);
-        if (_vector is not null)
+        if (InSpan(_active) && _vector is not null)
         {
-            _vector.Apply(_active, gate);
+            _vector.Apply(Local(_active), gate);
             SyncFromVector();
             BeginMotion(from, CurrentBloch(_active), commitLater: false);
         }
@@ -291,7 +302,14 @@ public sealed class ExampleTour
             return;
         }
 
-        int control = _active;
+        if (!InSpan(_active))
+        {
+            _paused = true;
+            _outcomeNote = "Select a wire in the pair, then press CX.";
+            return;
+        }
+
+        int control = Local(_active);
         int target = control == 0 ? 1 : 0;
         Cnot.Apply(_vector, control, target);
         SyncFromVector();
@@ -303,8 +321,8 @@ public sealed class ExampleTour
         _edited = true;
         _paused = true;
         _outcomeNote = _vector.TryProduct(out _, out _)
-            ? $"CNOT control {_labels[control]} target {_labels[target]}. The pair still factors."
-            : $"CNOT control {_labels[control]} target {_labels[target]}. The four bars no longer factor.";
+            ? $"CNOT control {_labels[_spanStart + control]} target {_labels[_spanStart + target]}. The pair still factors."
+            : $"CNOT control {_labels[_spanStart + control]} target {_labels[_spanStart + target]}. The four bars no longer factor.";
     }
 
     /// <summary>
@@ -315,6 +333,14 @@ public sealed class ExampleTour
         CommitMotion();
         if (_live.Count == 0)
         {
+            return;
+        }
+
+        if (_vector is not null && !_vector.TryProduct(out _, out _))
+        {
+            TallyPairs(count);
+            _paused = true;
+            _outcomeNote = PairNote(count);
             return;
         }
 
@@ -347,11 +373,10 @@ public sealed class ExampleTour
         CommitMotion();
         int outcome;
         bool partner = false;
-        if (_vector is not null)
+        if (InSpan(_active) && _vector is not null)
         {
-            int other = _active == 0 ? 1 : 0;
             bool factored = _vector.TryProduct(out _, out _);
-            outcome = _vector.Measure(_active, new Random());
+            outcome = _vector.Measure(Local(_active), new Random());
             SyncFromVector();
             partner = !factored || _live.Count > 1;
             if (factored)
@@ -416,12 +441,13 @@ public sealed class ExampleTour
         var views = new List<QubitView>(_live.Count);
         for (int i = 0; i < _live.Count; i++)
         {
-            bool mixed = _vector is not null && !_vector.TryProduct(out _, out _);
+            StateVector? vector = _vector;
+            bool mixed = vector is not null && i >= _spanStart && i < _spanStart + 2 && !vector.TryProduct(out _, out _);
             double? column0 = null;
             double? column1 = null;
-            if (mixed && _vector is not null)
+            if (mixed && vector is not null)
             {
-                var reduced = _vector.Reduced(i);
+                var reduced = vector.Reduced(i - _spanStart);
                 column0 = reduced.P0;
                 column1 = reduced.P1;
             }
@@ -463,6 +489,9 @@ public sealed class ExampleTour
             Joint = _vector is null
                 ? null
                 : [_vector.Probability(0), _vector.Probability(1), _vector.Probability(2), _vector.Probability(3)],
+            JointWire = _spanStart,
+            PairCounts = _pairCounts,
+            Recipe = Current.Recipe,
             ShowShots = _showShots,
             ShotWire = _shotWire,
             Shot0 = _shot0,
@@ -488,6 +517,9 @@ public sealed class ExampleTour
         _badges.Clear();
         _preceding.Clear();
         _vector = null;
+        _spanStart = 0;
+        _pairCounts = null;
+        _teleport = false;
         _showShots = false;
         _motionActive = false;
         _motionHold = false;
@@ -502,6 +534,7 @@ public sealed class ExampleTour
         _badges.Clear();
         _preceding.Clear();
         _vector = null;
+        _spanStart = 0;
         foreach ((string label, Qubit bit, string? badge) in qubits)
         {
             _labels.Add(label);
@@ -524,6 +557,101 @@ public sealed class ExampleTour
         SetLive(("q[0]", Qubit.Plus, "H"), ("q[1]", Qubit.Zero, "CX"));
         _vector = StateVector.Bell;
         SyncFromVector();
+        TallyPairs(200);
+    }
+
+    /// <summary>Ask both wires the red-axis question. For the Bell pair the answers agree.</summary>
+    public void AskRedAxis()
+    {
+        CommitMotion();
+        if (_vector is null || _vector.TryProduct(out _, out _))
+        {
+            if (Current.Title is "Bell pair" or "Red-axis answers")
+            {
+                SetBell();
+            }
+            else
+            {
+                _paused = true;
+                _outcomeNote = "The red-axis question needs an entangled pair. Open the Bell slide.";
+                return;
+            }
+        }
+
+        StateVector pair = _vector ?? StateVector.Bell;
+        pair.Apply(0, Hadamard.Instance);
+        pair.Apply(1, Hadamard.Instance);
+        _vector = pair;
+        var random = new Random(3);
+        int a = _vector.Measure(0, random);
+        int b = _vector.Measure(1, random);
+        SyncFromVector();
+        _badges[_spanStart] = "H";
+        _badges[_spanStart + 1] = "M";
+        _pairCounts = null;
+        _edited = true;
+        _paused = true;
+        _outcomeNote = a == b
+            ? $"Red-axis answers agreed: both {a}. A shared classical bit cannot fake this."
+            : $"Red-axis answers differed: {a} and {b}.";
+    }
+
+    private void TallyPairs(int count)
+    {
+        if (_vector is null)
+        {
+            return;
+        }
+
+        int[] bins = new int[4];
+        var random = new Random(7);
+        for (int n = 0; n < count; n++)
+        {
+            double roll = random.NextDouble();
+            double acc = 0;
+            int pick = 3;
+            for (int i = 0; i < 4; i++)
+            {
+                acc += _vector.Probability(i);
+                if (roll <= acc)
+                {
+                    pick = i;
+                    break;
+                }
+            }
+
+            bins[pick]++;
+        }
+
+        _pairCounts = bins;
+        _showShots = false;
+    }
+
+    private string PairNote(int count)
+    {
+        int[] bins = _pairCounts ?? [0, 0, 0, 0];
+        return $"Drew the pair {count} times. 00 {bins[0]}, 01 {bins[1]}, 10 {bins[2]}, 11 {bins[3]}.";
+    }
+
+    private void RunTeleport(double theta, double phi)
+    {
+        Qubit message = Qubit.FromBloch(theta, phi);
+        (int messageBit, int aliceBit, Qubit bob) = ThreeQubit.Teleport(message, new Random(1));
+        string correction = (aliceBit, messageBit) switch
+        {
+            (0, 0) => "I",
+            (1, 0) => "X",
+            (0, 1) => "Z",
+            _ => "XZ",
+        };
+        SetLive(
+            ("message", message, "M"),
+            ("Alice", aliceBit == 0 ? Qubit.Zero : Qubit.One, "M"),
+            ("Bob", bob, correction));
+        _teleport = true;
+        _active = 0;
+        _outcomeNote =
+            $"Message bit {messageBit}, Alice bit {aliceBit}. Bob gets {correction}. His arrow matches the message.";
     }
 
     private void ShowPreparedShots(int wire)
@@ -543,22 +671,34 @@ public sealed class ExampleTour
             return;
         }
 
-        if (_vector.TryProduct(out Qubit q0, out Qubit q1))
+        int a = _spanStart;
+        int b = _spanStart + 1;
+        if (b >= _live.Count)
         {
-            _live[0] = q0;
-            _live[1] = q1;
             return;
         }
 
-        _live[0] = Qubit.Zero;
-        _live[1] = Qubit.Zero;
+        if (_vector.TryProduct(out Qubit q0, out Qubit q1))
+        {
+            _live[a] = q0;
+            _live[b] = q1;
+            return;
+        }
+
+        _live[a] = Qubit.Zero;
+        _live[b] = Qubit.Zero;
     }
+
+    private bool InSpan(int index) =>
+        _vector is not null && index >= _spanStart && index < _spanStart + 2;
+
+    private int Local(int index) => index - _spanStart;
 
     private BlochVector CurrentBloch(int index)
     {
-        if (_vector is not null)
+        if (InSpan(index) && _vector is not null)
         {
-            (double _, double _, double x, double y, double z) = _vector.Reduced(index);
+            (double _, double _, double x, double y, double z) = _vector.Reduced(Local(index));
             return new BlochVector((float)x, (float)y, (float)z);
         }
 
@@ -625,7 +765,8 @@ public sealed class ExampleTour
         if (_vector is not null)
         {
             StateVector copy = _vector.Clone();
-            return copy.Measure(_active, random);
+            int wire = InSpan(_active) ? Local(_active) : 0;
+            return copy.Measure(wire, random);
         }
 
         return _live[_active].Clone().Measure(random);
@@ -644,6 +785,7 @@ public sealed class ExampleTour
             PauliY => "Y",
             PauliZ => "Z",
             Hadamard => "H",
+            PhaseS => "S",
             _ => null,
         };
     }
@@ -769,6 +911,7 @@ public sealed class ExampleTour
             {
                 Title = "Interference",
                 Subtitle = "H on |+> and H on |->",
+                Recipe = ["H"],
                 Explanation = "Left lands on sure 0. Right lands on sure 1. Faded columns are the mix before H.",
                 Eli5 =
                     "Both sides started as fair mixes, same column heights, arrows on opposite sides of the equator. Hadamard sent them to opposite poles. Left: the arrow is now straight up, sure 0. Right: the arrow is now straight down, sure 1. The faint columns are the fifty-fifty chances from before the gate. The solid column is the sure result after it. The side the arrow started on is the whole difference.",
@@ -840,11 +983,72 @@ public sealed class ExampleTour
             {
                 Title = "Bell pair",
                 Subtitle = "(|00> + |11>) / sqrt(2)",
-                Explanation = "Bars are 1/2, 0, 0, 1/2. The spheres have no arrow. Measuring one wire sets the other.",
+                Recipe = ["H", "CX"],
+                Explanation = "Bars are 1/2, 0, 0, 1/2. The dot is the missing arrow. The numbers are many pair draws.",
                 Eli5 =
-                    "These two wires do not have arrows. Equal columns on a sphere would be a fair mix with a direction. This pair has the chances and no direction of its own, so the arrow is left off. Read the four bars as first wire, then second wire: 00 is one half, 01 is zero, 10 is zero, 11 is one half. The bits agree, and each agreeing pair is equally likely. They are not two separate fair mixes. Those would light all four bars. Tab to a wire and press M. That wire becomes sure 0 or sure 1, and the other wire becomes the same sure bit. Press M again only after Reload. A second press is measuring a sure bit, not the pair.",
+                    "Each wire is a dot at the center of its sphere. That dot is the missing arrow: equal columns, and no direction of its own. The numbers on the four bars count many draws of both bits together. 00 and 11 take almost all of them. 01 and 10 stay near zero. One press of M is a single agreeing pair, and both dots shoot to the same pole. Shots on one wire only would show half and half, and would hide that the bits match.",
                 HoldSeconds = 18f,
                 OnEnter = () => SetBell(),
+            },
+            new ExampleStep
+            {
+                Title = "The copy that fails",
+                Subtitle = "CNOT copies a sure bit, not an unknown mix",
+                Recipe = ["CX"],
+                Explanation = "Left: sure 1 copied onto sure 1. Right: the fair mix and the target become a Bell pair.",
+                Eli5 =
+                    "The left pair started as sure 1 and sure 0. CNOT copied the bit, so both arrows point down. The right pair started as the red-cap mix and sure 0. The same gate does not make a second arrow. It makes the four bars of a Bell pair, and each wire is a dot at the center. A sure bit can be copied. An unknown qubit cannot.",
+                HoldSeconds = 18f,
+                OnEnter = () =>
+                {
+                    SetLive(
+                        ("copy", Qubit.One, "CX"),
+                        ("target", Qubit.One, null),
+                        ("mix", Qubit.Zero, "CX"),
+                        ("blank", Qubit.Zero, null));
+                    _spanStart = 2;
+                    _vector = StateVector.FromProduct(Qubit.Plus, Qubit.Zero);
+                    Cnot.Apply(_vector, 0, 1);
+                    SyncFromVector();
+                    TallyPairs(200);
+                },
+            },
+            new ExampleStep
+            {
+                Title = "Quarter turn",
+                Subtitle = "S walks the red cap onto the green axis",
+                Recipe = ["S"],
+                Explanation = "S|1> = i|1>. On the fair mix the columns stay equal and the arrow leaves the red cap.",
+                Eli5 =
+                    "This arrow started on the red cap, a fair mix of 0 and 1. One S turns it onto the green axis. The columns stay the same height. Press S again and the arrow reaches the opposite side of the equator, which is what Z does in one step. |+i> is this gate's result, not a finished state with no gate behind it.",
+                HoldSeconds = 16f,
+                OnEnter = () => SetLive(("S|+>", Qubit.Plus.Apply(PhaseS.Instance), "S")),
+            },
+            new ExampleStep
+            {
+                Title = "Red-axis answers",
+                Subtitle = "Ask both wires the P(+) question",
+                Recipe = ["H", "CX", "H"],
+                Explanation = "H on both, then M. The answers still agree. A shared classical bit cannot fake this.",
+                Eli5 =
+                    "Computational M on the Bell pair can be faked by a shared classical bit that is already 0 or already 1. This slide asks a different question: the red-axis question, P(+). Hadamard on both wires turns that question into ordinary M, and the answers still match. Press Red to roll it again. Agreement on this axis is the part a shared bit cannot copy.",
+                HoldSeconds = 18f,
+                OnEnter = () =>
+                {
+                    SetBell();
+                    AskRedAxis();
+                },
+            },
+            new ExampleStep
+            {
+                Title = "Teleportation",
+                Subtitle = "The message lands on Bob",
+                Recipe = ["H", "CX", "M", "XZ"],
+                Explanation = "Message and Alice are measured. Bob receives X, Z, both, or neither.",
+                Eli5 =
+                    "Three wires. The first two start as a Bell pair. The third is a state you set with theta and phi. Measure the message and Alice's wire, then apply X, Z, both, or neither on Bob from those two bits. Bob's arrow matches the message. Drag the sliders and the protocol runs again. The badge on Bob names the correction.",
+                HoldSeconds = 18f,
+                OnEnter = () => RunTeleport(Math.PI / 2, 0),
             },
         ];
     }

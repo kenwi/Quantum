@@ -13,6 +13,9 @@ public sealed class ExampleStep
     /// <summary>Plain-language copy for the info panel (key I).</summary>
     public required string Eli5 { get; init; }
 
+    /// <summary>Gate boxes under the title, left to right.</summary>
+    public IReadOnlyList<string> Recipe { get; init; } = [];
+
     public Action? OnEnter { get; init; }
     public float HoldSeconds { get; init; } = 12f;
 }

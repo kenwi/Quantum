@@ -42,8 +42,8 @@ HUD titles, buttons, the footer, and lesson popups use Source Sans 3 Regular and
 |-------|--------|----------------|
 | Amplitudes | `Amplitudes/` | Complex amplitudes |
 | Qubits | `Qubits/` | Single-qubit state, Bloch helpers, Born measure |
-| Gates | `Gates/` | `IGate`, Pauli-X, Pauli-Y, Pauli-Z, Hadamard, CNOT |
-| Register | `Register/` | Product register, and a 4-amplitude state vector for two qubits |
+| Gates | `Gates/` | `IGate`, Pauli-X, Pauli-Y, Pauli-Z, Hadamard, phase S, CNOT |
+| Register | `Register/` | Product register, a 4-amplitude state vector, and a three-qubit vector for teleportation |
 | Demos | `Demos/` | Educational tour over live state |
 | State / Render | `State/`, `Render/` | Bloch mapping, HUD, hover explainers, UI scale |
 
@@ -86,6 +86,8 @@ Shared scrollable popup (ELI5 or Help): mouse wheel, Up/Down (or J/K), PgUp/PgDn
 | Tab / Shift+Tab | Select register wire |
 | X / M | Apply Pauli-X or measure the selected wire |
 | H gate button | Hadamard (keyboard H opens Help, not the gate) |
+| S gate button | Quarter turn around Z (keyboard S saves a screenshot) |
+| Red button | Red-axis question on both wires of an entangled pair |
 
 ### Camera and misc
 
