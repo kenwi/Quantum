@@ -225,12 +225,16 @@ public sealed class QuantumGame : GameBase
             _tour.TogglePause();
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.N) || Raylib.IsKeyPressed(KeyboardKey.RightBracket))
+        if (Raylib.IsKeyPressed(KeyboardKey.N) ||
+            Raylib.IsKeyPressed(KeyboardKey.RightBracket) ||
+            Raylib.IsKeyPressed(KeyboardKey.PageDown))
         {
             _tour.Next();
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.P) || Raylib.IsKeyPressed(KeyboardKey.LeftBracket))
+        if (Raylib.IsKeyPressed(KeyboardKey.P) ||
+            Raylib.IsKeyPressed(KeyboardKey.LeftBracket) ||
+            Raylib.IsKeyPressed(KeyboardKey.PageUp))
         {
             // Avoid fighting with Ctrl/Cmd+P if any host binds it.
             if (!Raylib.IsKeyDown(KeyboardKey.LeftControl) && !Raylib.IsKeyDown(KeyboardKey.RightControl))

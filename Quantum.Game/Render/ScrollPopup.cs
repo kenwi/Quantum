@@ -23,7 +23,7 @@ internal sealed class ScrollPopup
     private static readonly string HelpBody =
         "Tour\n" +
         "  SPACE / Pause button   Toggle AUTO vs PAUSED\n" +
-        "  N / P or [ / ] / Next Prev   Step example (stays paused)\n" +
+        "  N / P, [ / ], Page Up / Page Down, Next / Prev   Step example (stays paused)\n" +
         "  1-9   Jump to example (paused)\n" +
         "  R   Reset to first example\n" +
         "  U / Reload   Restore current example (drop edits)\n" +
@@ -31,7 +31,8 @@ internal sealed class ScrollPopup
         "Explainers\n" +
         "  I / i chip   Plain-language popup for this example\n" +
         "  H / Help chip   This hotkey list\n" +
-        "  Wheel, Up/Down, J/K, PgUp/PgDn, Home/End   Scroll popup\n" +
+        "  Wheel, Up/Down, J/K, Home/End   Scroll popup\n" +
+        "  Page Up / Page Down   Scroll while this popup is open; otherwise step the tour\n" +
         "  Esc   Close popup (or quit if none open)\n" +
         "\n" +
         "Live edits\n" +
