@@ -51,6 +51,9 @@ public sealed class CircuitGrid
     /// <summary>The bottom grid. Enter toggles this while the circuit is open.</summary>
     public bool GridShown { get; private set; } = true;
 
+    /// <summary>T hides the top bar and the footer so the toolbox sits on the bottom edge.</summary>
+    public bool ChromeHidden { get; private set; }
+
     public Op Cell(int wire, int column) => _cells[wire, column];
 
     public Start Initial(int wire) => _initial[wire];
@@ -65,6 +68,8 @@ public sealed class CircuitGrid
     public void Leave() => Open = false;
 
     public void ToggleGrid() => GridShown = !GridShown;
+
+    public void ToggleChrome() => ChromeHidden = !ChromeHidden;
 
     public void CycleInitial(int wire)
     {

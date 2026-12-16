@@ -54,6 +54,8 @@ internal sealed class CircuitPanel
 
     public bool GridShown => _grid.GridShown;
 
+    public bool Tidy => _grid.ChromeHidden;
+
     public bool WantsMouse { get; private set; }
 
     public void Update(Vector2 uiMouse, float deltaTime)
@@ -225,7 +227,11 @@ internal sealed class CircuitPanel
             DrawButton(new Rectangle(_uiMouse.X - 22, _uiMouse.Y - 14, 64, 28), label, true);
         }
 
-        DrawTip();
+        DrawTip(frame);
+        if (_forceTip)
+        {
+            NotePointer(_cells[0, 0]);
+        }
     }
 
     private void BeginDrag(DragKind kind)
@@ -344,39 +350,68 @@ internal sealed class CircuitPanel
         _ => "",
     };
 
-    private void DrawTip()
+    private void DrawTip(UiFrame.Metrics frame)
     {
         if (string.IsNullOrEmpty(_tip))
         {
             return;
         }
 
-        const int size = 15;
-        int maxText = 280;
+        const int size = 26;
+        int maxText = 460;
         List<string> lines = UiType.Wrap(_tip, size, maxText, UiFace.Regular);
-        int boxW = maxText + 20;
-        int boxH = 16 + lines.Count * (size + 4);
-        int x = (int)_band.X + 12;
-        int y = (int)(_band.Y + _band.Height - boxH - 10);
+        int textW = 0;
+        foreach (string line in lines)
+        {
+            textW = Math.Max(textW, UiType.Width(line, size, UiFace.Regular));
+        }
+
+        int boxW = textW + 28;
+        int boxH = 20 + lines.Count * (size + 6);
+        int x = (int)_uiMouse.X + 22;
+        int y = (int)_uiMouse.Y - boxH / 2;
+        if (x + boxW > frame.Width - 8)
+        {
+            x = Math.Max(8, (int)_uiMouse.X - boxW - 14);
+        }
+
+        if (y < 8)
+        {
+            y = 8;
+        }
+
+        if (y + boxH > frame.Height - 8)
+        {
+            y = Math.Max(8, frame.Height - boxH - 8);
+        }
 
         Raylib.DrawRectangle(x, y, boxW, boxH, Palette.Tooltip);
         Raylib.DrawRectangleLines(x, y, boxW, boxH, Palette.State);
-        int lineY = y + 8;
+        int lineY = y + 10;
         foreach (string line in lines)
         {
-            UiType.Draw(line, x + 10, lineY, size, Palette.Body, UiFace.Regular);
-            lineY += size + 4;
+            UiType.Draw(line, x + 14, lineY, size, Palette.Body, UiFace.Regular);
+            lineY += size + 6;
         }
+    }
+
+    private static void NotePointer(Rectangle cell)
+    {
+        int sw = Math.Max(1, Raylib.GetScreenWidth());
+        int sh = Math.Max(1, Raylib.GetScreenHeight());
+        float sx = (cell.X + cell.Width * 0.5f) / Math.Max(1, UiCanvas.DesignWidth) * sw;
+        float sy = (cell.Y + cell.Height * 0.5f) / Math.Max(1, UiCanvas.DesignHeight) * sh;
+        File.WriteAllText("/tmp/quantum-hover-at.txt", $"{sx.ToString(System.Globalization.CultureInfo.InvariantCulture)} {sy.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
     }
 
     private void Layout(UiFrame.Metrics frame)
     {
-        float right = frame.Live.X - 12;
-        float bottom = frame.Height - frame.Bottom - 8;
+        float right = _grid.ChromeHidden ? frame.Width - frame.Margin : frame.Live.X - 12;
+        float bottom = _grid.ChromeHidden ? frame.Height - frame.Margin : frame.Height - frame.Bottom - 8;
         float top = frame.Tweak.Y;
         if (bottom - top < 180)
         {
-            top = Math.Max(frame.Top + 8, bottom - 220);
+            top = Math.Max(8, bottom - 220);
         }
 
         _band = new Rectangle(frame.Margin, top, Math.Max(280, right - frame.Margin), bottom - top);

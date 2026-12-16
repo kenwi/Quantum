@@ -99,14 +99,6 @@ public sealed class StateVisualizer
             _orbitPitch = Math.Clamp(_orbitPitch + deltaTime * 40f, 8f, 80f);
         }
 
-        bool pitching = !shift && (up || down);
-
-        if (!pitching)
-        {
-            float targetPitch = circuitColumns > 0 ? 36f : 28f;
-            _orbitPitch = Lerp(_orbitPitch, targetPitch, 1f - MathF.Exp(-3f * deltaTime));
-        }
-
         if (Raylib.IsKeyPressed(KeyboardKey.O))
         {
             _autoOrbit = !_autoOrbit;

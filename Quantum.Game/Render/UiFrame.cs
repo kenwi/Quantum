@@ -40,7 +40,7 @@ internal static class UiFrame
     public static Metrics Measure(int qubitCount, bool circuit)
     {
         string hotkeySource = circuit
-            ? Hotkeys.Replace("F clean 3D   ", "F clean 3D   Enter hide grid   ", StringComparison.Ordinal)
+            ? Hotkeys.Replace("F clean 3D   ", "F clean 3D   Enter hide grid   T tidy   ", StringComparison.Ordinal)
             : Hotkeys;
         int width = Math.Max(320, UiCanvas.DesignWidth);
         int height = Math.Max(200, UiCanvas.DesignHeight);
