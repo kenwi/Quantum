@@ -21,6 +21,7 @@ public sealed class CircuitGrid
         Control,
         Target,
         Sphere,
+        Live,
     }
 
     public enum Drop
@@ -29,6 +30,7 @@ public sealed class CircuitGrid
         X,
         Cnot,
         Sphere,
+        Live,
     }
 
     public enum Start
@@ -183,6 +185,14 @@ public sealed class CircuitGrid
         DropOn(0, 1, Drop.Sphere);
     }
 
+    /// <summary>Hadamard, then a live-state readout in the next cell.</summary>
+    public void PlaceLive()
+    {
+        Clear();
+        DropOn(0, 0, Drop.H);
+        DropOn(0, 1, Drop.Live);
+    }
+
     public void DropOn(int wire, int column, Drop drop)
     {
         if (!Inside(wire, column))
@@ -209,8 +219,26 @@ public sealed class CircuitGrid
             Drop.H => Op.H,
             Drop.X => Op.X,
             Drop.Sphere => Op.Sphere,
+            Drop.Live => Op.Live,
             _ => Op.Empty,
         };
+    }
+
+    /// <summary>Basis probabilities at a live-state cell, or null when the cell is something else.</summary>
+    public double[]? Chances(int wire, int column)
+    {
+        if (!Inside(wire, column) || _cells[wire, column] != Op.Live)
+        {
+            return null;
+        }
+
+        return BasisOf(Evolve(column));
+    }
+
+    public string ChanceTip(int wire, int column)
+    {
+        double[]? chances = Chances(wire, column);
+        return chances is null ? "" : FormatChances(chances);
     }
 
     public SceneState BuildScene(SceneState tour)
@@ -235,14 +263,20 @@ public sealed class CircuitGrid
                 }
 
                 bool sphere = op == Op.Sphere;
+                bool live = op == Op.Live;
+                double[]? chances = live ? BasisOf(state) : null;
                 string label = LabelOf(wire, column);
+                string tip = sphere
+                    ? StateOf(state, wire)
+                    : chances is not null ? FormatChances(chances) : TipOf(op, wire);
                 marks.Add(new CircuitMark(
                     wire,
                     column,
                     sphere,
                     label,
-                    sphere ? StateOf(state, wire) : TipOf(op, wire),
-                    ViewOf(state, wire, $"q{wire}")));
+                    tip,
+                    ViewOf(state, wire, $"q{wire}"),
+                    chances));
             }
         }
 
@@ -257,7 +291,7 @@ public sealed class CircuitGrid
             CircuitColumnCount = ColumnCount,
             CircuitMarks = marks,
             Eli5 =
-                "The grid starts empty. Drag H, X, CX, or a sphere onto a cell. A gate shows up in that cell and as a block in the 3D grid. A sphere shows the state of that wire after the gates to its left. Each row has a starting state. +row and +col grow the grid. -row and -col shrink it, and the last row and the last column stay.",
+                "The grid starts empty. Drag H, X, CX, a sphere, or Live onto a cell. A gate shows up in that cell and as a block in the 3D grid. A sphere shows the state of that wire after the gates to its left. Live draws the probabilities of the state so far. Each row has a starting state. +row and +col grow the grid. -row and -col shrink it, and the last row and the last column stay.",
             Qubits = qubits,
             ExampleCount = 0,
             Paused = true,
@@ -427,8 +461,39 @@ public sealed class CircuitGrid
         Op.Control => "CX",
         Op.Target => "CX",
         Op.Sphere => "sphere",
+        Op.Live => "live",
         _ => "",
     };
+
+    private static double[] BasisOf(Complex[] amp)
+    {
+        var chances = new double[amp.Length];
+        for (int i = 0; i < amp.Length; i++)
+        {
+            chances[i] = amp[i].MagnitudeSquared;
+        }
+
+        return chances;
+    }
+
+    private static string FormatChances(double[] chances)
+    {
+        int bits = 0;
+        int n = chances.Length;
+        while ((1 << bits) < n)
+        {
+            bits++;
+        }
+
+        var lines = new string[n];
+        for (int i = 0; i < n; i++)
+        {
+            string name = Convert.ToString(i, 2).PadLeft(Math.Max(1, bits), '0');
+            lines[i] = $"P({name})={chances[i]:0.000}";
+        }
+
+        return string.Join('\n', lines);
+    }
 
     private string StateOf(Complex[] amp, int wire)
     {

@@ -7,7 +7,8 @@ public readonly record struct CircuitMark(
     bool Sphere,
     string Label,
     string Tip,
-    QubitView View);
+    QubitView View,
+    double[]? Chances = null);
 
 /// <summary>
 /// Everything the 3D layer needs for one frame. Examples only mutate Quantum state;

@@ -287,7 +287,18 @@ public sealed class StateVisualizer
         foreach (CircuitMark mark in scene.CircuitMarks)
         {
             Vector3 slot = CircuitSlot(mark.Wire, mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount);
-            if (mark.Sphere)
+            if (mark.Chances is not null)
+            {
+                Vector3 center = slot + new Vector3(0f, 0.9f, 0f);
+                targets.Add(new HoverTarget(
+                    HoverKind.LiveState,
+                    "Live state",
+                    mark.Tip,
+                    center,
+                    1.2f,
+                    2));
+            }
+            else if (mark.Sphere)
             {
                 Vector3 center = slot + new Vector3(0f, QubitLayout.SphereRadius + 0.35f, 0f);
                 targets.Add(new HoverTarget(
@@ -331,7 +342,11 @@ public sealed class StateVisualizer
         foreach (CircuitMark mark in scene.CircuitMarks)
         {
             Vector3 slot = CircuitSlot(mark.Wire, mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount);
-            if (mark.Sphere)
+            if (mark.Chances is { } chances)
+            {
+                DrawChanceBoxes(slot, chances);
+            }
+            else if (mark.Sphere)
             {
                 DrawQubitSlot(mark.View, slot, mark.Column * 10 + mark.Wire, scene, QubitLayout.SphereRadius);
             }
@@ -582,6 +597,34 @@ public sealed class StateVisualizer
 
         Vector3 c = origin + new Vector3(0f, h * 0.5f, 0f);
         Raylib.DrawCubeV(c, new Vector3(0.22f, h, 0.22f), Raylib.Fade(color, 0.45f));
+    }
+
+    private void DrawChanceBoxes(Vector3 slot, double[] chances)
+    {
+        int n = chances.Length;
+        float gap = Math.Min(0.48f, 2.2f / Math.Max(1, n));
+        float width = gap * 0.72f;
+        const float maxH = 1.7f;
+        bool hot = _hover is { Kind: HoverKind.LiveState } hover &&
+            Vector3.Distance(hover.Center, slot + new Vector3(0f, 0.9f, 0f)) < 0.2f;
+        for (int i = 0; i < n; i++)
+        {
+            float x = (i - (n - 1) * 0.5f) * gap;
+            Vector3 foot = slot + new Vector3(x, 0f, 0f);
+            var full = new Vector3(width, maxH, width);
+            Raylib.DrawCubeWiresV(foot + new Vector3(0f, maxH * 0.5f, 0f), full, hot ? Palette.Accent : Palette.Grid);
+            float h = (float)chances[i] * maxH;
+            if (h > 0.02f)
+            {
+                Color fill = (i & 1) == 0 ? Palette.Amp0 : Palette.Amp1;
+                if (hot)
+                {
+                    fill = Palette.StateGlow;
+                }
+
+                Raylib.DrawCubeV(foot + new Vector3(0f, h * 0.5f, 0f), new Vector3(width * 0.92f, h, width * 0.92f), fill);
+            }
+        }
     }
 
     private void DrawJointBars(double[] joint, float anchorX, int[]? counts)

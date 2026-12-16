@@ -48,7 +48,7 @@ internal sealed class ScrollPopup
         "  H gate button   Hadamard (keyboard H opens Help)\n" +
         "  S gate button   Quarter turn around Z (keyboard S saves a screenshot)\n" +
         "  Red button   Red-axis question on both wires of an entangled pair\n" +
-        "  Circuit button   Empty grid. Drag H, X, CX, or a sphere. Each row picks a start. +row and +col grow it. -row and -col shrink it\n" +
+        "  Circuit button   Empty grid. Drag H, X, CX, a sphere, or Live. Each row picks a start. +row and +col grow it. -row and -col shrink it\n" +
         "  Enter   Hide or show the circuit grid. A focused text field keeps the key\n" +
         "  T   Hide the top bar and the footer so the toolbox sits on the bottom edge. T again restores them\n" +
         "\n" +
