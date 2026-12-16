@@ -41,12 +41,15 @@ internal static class HoverCatalog
                 ? $"Register wire {view.Label}"
                 : $"Qubit {view.Label}";
 
+            string slotBody = scene.Qubits.Count == 1
+                ? "A single qubit |psi> = alpha|0> + beta|1>. Everything in this slot is generated from its amplitudes."
+                : view.Mixed
+                    ? "This wire belongs to an entangled pair. It has no arrow of its own. The four bars are the state, and measuring one wire sets the other."
+                    : "One independent product-state wire. This register has no entanglement yet; each sphere is its own qubit.";
             targets.Add(new HoverTarget(
                 HoverKind.QubitSlot,
                 qubitWho,
-                scene.Qubits.Count > 1
-                    ? "One independent product-state wire. This register has no entanglement yet; each sphere is its own qubit."
-                    : "A single qubit |psi> = alpha|0> + beta|1>. Everything in this slot is generated from its amplitudes.",
+                slotBody,
                 center,
                 sphereRadius + 0.05f,
                 Priority: 1));

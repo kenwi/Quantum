@@ -26,4 +26,18 @@ public sealed class SceneState
     /// <summary>False at the Bloch poles, where arg(alpha* beta) is undefined.</summary>
     public bool PhiDefined { get; init; }
     public float HoldProgress { get; init; }
+
+    /// <summary>P(00), P(01), P(10), P(11) when a two-qubit vector is on screen.</summary>
+    public double[]? Joint { get; init; }
+
+    public bool ShowShots { get; init; }
+    public int ShotWire { get; init; }
+    public int Shot0 { get; init; }
+    public int Shot1 { get; init; }
+
+    public bool MotionActive { get; init; }
+    public int MotionIndex { get; init; }
+    public float MotionT { get; init; }
+    public BlochVector MotionFrom { get; init; }
+    public BlochVector MotionTo { get; init; }
 }

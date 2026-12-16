@@ -67,6 +67,19 @@ public sealed class Qubit : IQubit
         }
     }
 
+    /// <summary>Equal superposition (|0> + i|1>) / sqrt(2). Bloch arrow on +Y.</summary>
+    public static Qubit PlusI
+    {
+        get
+        {
+            var amp = Math.Sqrt(0.5);
+            return new Qubit(new Complex(amp), new Complex(0, amp), normalize: false);
+        }
+    }
+
+    /// <summary>P(0)=0.75, P(1)=0.25. The arrow sits between the north pole and the equator.</summary>
+    public static Qubit ThreeToOne => FromBloch(2.0 * Math.Acos(Math.Sqrt(0.75)), 0);
+
     /// <summary>Equal superposition (|0> - |1>) / sqrt(2).</summary>
     public static Qubit Minus
     {
@@ -78,6 +91,20 @@ public sealed class Qubit : IQubit
     }
 
     public Qubit Apply(IGate gate) => gate.Apply(this);
+
+    /// <summary>Chance of the plus outcome, |&lt;+|psi&gt;|^2.</summary>
+    public double ProbabilityPlus
+    {
+        get
+        {
+            Complex overlap = (Amplitude0 + Amplitude1) * Math.Sqrt(0.5);
+            return overlap.MagnitudeSquared;
+        }
+    }
+
+    /// <summary>Multiply both amplitudes by a unit complex number. The Bloch arrow does not move.</summary>
+    public Qubit WithGlobalPhase(Complex factor) =>
+        new(Amplitude0 * factor, Amplitude1 * factor, normalize: false);
 
     /// <summary>
     /// Pure state on the Bloch sphere:

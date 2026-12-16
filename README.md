@@ -42,8 +42,8 @@ HUD titles, buttons, the footer, and lesson popups use Source Sans 3 Regular and
 |-------|--------|----------------|
 | Amplitudes | `Amplitudes/` | Complex amplitudes |
 | Qubits | `Qubits/` | Single-qubit state, Bloch helpers, Born measure |
-| Gates | `Gates/` | `IGate`, Pauli-X, Hadamard |
-| Register | `Register/` | Product-state multi-qubit register |
+| Gates | `Gates/` | `IGate`, Pauli-X, Pauli-Y, Pauli-Z, Hadamard, CNOT |
+| Register | `Register/` | Product register, and a 4-amplitude state vector for two qubits |
 | Demos | `Demos/` | Educational tour over live state |
 | State / Render | `State/`, `Render/` | Bloch mapping, HUD, hover explainers, UI scale |
 
@@ -66,7 +66,7 @@ The desktop host opens a 1440x900 window. The web host prints a DevServer URL.
 | SPACE / Pause button | Toggle AUTO play vs PAUSED (manual) |
 | N / P or [ / ] / Next Prev buttons | Step example; stays paused |
 | 1-9 | Jump to example (paused) |
-| I / `i` chip | Toggle scrollable "for dummies" popup for this example |
+| I / `i` chip | Toggle the plain-language popup for this example |
 | H / Help chip | Toggle scrollable hotkey/controls popup |
 | R | Reset tour to first example |
 | U / Reload | Restore current example setup (drop edits) |

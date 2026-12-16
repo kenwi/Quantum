@@ -39,6 +39,15 @@ public sealed class QuantumGame : GameBase
             _tour.JumpTo(step);
         }
 
+        if (float.TryParse(
+                Environment.GetEnvironmentVariable("QUANTUM_MOTION"),
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out float motion))
+        {
+            _tour.FreezeMotion(PauliX.Instance, motion);
+        }
+
         string? popup = Environment.GetEnvironmentVariable("QUANTUM_POPUP");
         if (!string.IsNullOrWhiteSpace(popup))
         {
@@ -216,12 +225,16 @@ public sealed class QuantumGame : GameBase
             _tour.TogglePause();
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.N) || Raylib.IsKeyPressed(KeyboardKey.RightBracket))
+        if (Raylib.IsKeyPressed(KeyboardKey.N) ||
+            Raylib.IsKeyPressed(KeyboardKey.RightBracket) ||
+            Raylib.IsKeyPressed(KeyboardKey.PageDown))
         {
             _tour.Next();
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.P) || Raylib.IsKeyPressed(KeyboardKey.LeftBracket))
+        if (Raylib.IsKeyPressed(KeyboardKey.P) ||
+            Raylib.IsKeyPressed(KeyboardKey.LeftBracket) ||
+            Raylib.IsKeyPressed(KeyboardKey.PageUp))
         {
             // Avoid fighting with Ctrl/Cmd+P if any host binds it.
             if (!Raylib.IsKeyDown(KeyboardKey.LeftControl) && !Raylib.IsKeyDown(KeyboardKey.RightControl))
@@ -327,11 +340,36 @@ public sealed class QuantumGame : GameBase
             _tour.ApplyGate(PauliX.Instance);
         }
 
+        if (Raylib.IsKeyPressed(KeyboardKey.Y))
+        {
+            _tour.ApplyGate(PauliY.Instance);
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Z))
+        {
+            _tour.ApplyGate(PauliZ.Instance);
+        }
+
         // H opens Help (ScrollPopup). Hadamard is the panel H button only.
 
         if (Raylib.IsKeyPressed(KeyboardKey.M))
         {
             _tour.MeasureActive();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.B))
+        {
+            _tour.MeasureMany();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.G))
+        {
+            _tour.ApplyGlobalPhase();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.C))
+        {
+            _tour.ApplyCnot();
         }
     }
 

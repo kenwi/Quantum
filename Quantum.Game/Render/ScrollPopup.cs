@@ -23,7 +23,7 @@ internal sealed class ScrollPopup
     private static readonly string HelpBody =
         "Tour\n" +
         "  SPACE / Pause button   Toggle AUTO vs PAUSED\n" +
-        "  N / P or [ / ] / Next Prev   Step example (stays paused)\n" +
+        "  N / P, [ / ], Page Up / Page Down, Next / Prev   Step example (stays paused)\n" +
         "  1-9   Jump to example (paused)\n" +
         "  R   Reset to first example\n" +
         "  U / Reload   Restore current example (drop edits)\n" +
@@ -31,14 +31,19 @@ internal sealed class ScrollPopup
         "Explainers\n" +
         "  I / i chip   Plain-language popup for this example\n" +
         "  H / Help chip   This hotkey list\n" +
-        "  Wheel, Up/Down, J/K, PgUp/PgDn, Home/End   Scroll popup\n" +
+        "  Wheel, Up/Down, J/K, Home/End   Scroll popup\n" +
+        "  Page Up / Page Down   Scroll while this popup is open; otherwise step the tour\n" +
         "  Esc   Close popup (or quit if none open)\n" +
         "\n" +
         "Live edits\n" +
         "  Theta / phi sliders   Set Bloch angles; 3D updates live\n" +
         "  Q / E   Nudge theta    A / D   Nudge phi\n" +
         "  Tab / Shift+Tab   Select register wire\n" +
-        "  X / M keys   Pauli-X or measure selected wire\n" +
+        "  X / Y / Z keys   Pauli gates on the selected wire (arrow travels on the sphere)\n" +
+        "  M   Measure selected wire\n" +
+        "  B   Measure many copies and tally 0s and 1s (live state stays)\n" +
+        "  G   Global phase times i (rings turn, arrow stays)\n" +
+        "  C   CNOT from the selected wire to the other (two-qubit vector)\n" +
         "  H gate button   Hadamard (keyboard H opens Help)\n" +
         "\n" +
         "UI and camera\n" +
@@ -261,7 +266,7 @@ internal sealed class ScrollPopup
         Raylib.DrawRectangle(x, y, 6, h, Palette.State);
 
         int headingMax = (int)_btnClose.X - x - Pad - 8;
-        string heading = scene.ShowHelp ? "Help: hotkeys and controls" : "For dummies: " + scene.Title;
+        string heading = scene.ShowHelp ? "Help: hotkeys and controls" : "Plain language: " + scene.Title;
         UiType.Draw(UiFrame.Fit(heading, TitleSize, headingMax), x + Pad, y + Pad, TitleSize, Palette.Title);
         string sub = scene.ShowHelp ? "Scroll if the list runs long" : scene.Subtitle;
         UiType.Draw(UiFrame.Fit(sub, 16, w - Pad * 2, UiFace.Regular), x + Pad, y + Pad + TitleSize + 4, 16, Palette.Accent, UiFace.Regular);
