@@ -1,3 +1,5 @@
+using Quantum.Amplitudes;
+
 namespace Quantum.State;
 
 /// <summary>One dropped gate or sphere, sitting on the flat circuit grid.</summary>
@@ -8,7 +10,9 @@ public readonly record struct CircuitMark(
     string Label,
     string Tip,
     QubitView View,
-    double[]? Chances = null);
+    double[]? Chances = null,
+    bool OnOff = false,
+    Complex[]? Amplitudes = null);
 
 /// <summary>
 /// Everything the 3D layer needs for one frame. Examples only mutate Quantum state;

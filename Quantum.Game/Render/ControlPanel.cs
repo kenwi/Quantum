@@ -345,7 +345,7 @@ internal sealed class ControlPanel
                 ? "Resume auto-advance."
                 : "Pause auto-advance. The scene stays until you step."),
             ("next", _btnNext, "Next lesson. The tour stays paused."),
-            ("circuit", _btnCircuit, "Open the grid. Drag H, X, CX, a sphere, or Live onto a cell. +row and +col grow it. -row and -col shrink it."),
+            ("circuit", _btnCircuit, "Open the grid. Drag H, X, CX, a sphere, Live, On/Off, or Amps onto a cell. +row and +col grow it. -row and -col shrink it."),
             ("x", _btnX, "Pauli-X. Sure 0 and sure 1 trade places. An arrow on the red cap stays."),
             ("y", _btnY, "Pauli-Y. Sure 0 ends at sure 1. The ring turns. The arrow does not go green."),
             ("z", _btnZ, "Pauli-Z. The arrow flips to the other side. Column heights stay."),

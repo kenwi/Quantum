@@ -22,6 +22,8 @@ public sealed class CircuitGrid
         Target,
         Sphere,
         Live,
+        OnOff,
+        Amps,
     }
 
     public enum Drop
@@ -31,6 +33,8 @@ public sealed class CircuitGrid
         Cnot,
         Sphere,
         Live,
+        OnOff,
+        Amps,
     }
 
     public enum Start
@@ -193,6 +197,15 @@ public sealed class CircuitGrid
         DropOn(0, 1, Drop.Live);
     }
 
+    /// <summary>Hadamard, then an On/Off readout and an amplitude matrix.</summary>
+    public void PlaceMeasure()
+    {
+        Clear();
+        DropOn(0, 0, Drop.H);
+        DropOn(0, 1, Drop.OnOff);
+        DropOn(0, 2, Drop.Amps);
+    }
+
     public void DropOn(int wire, int column, Drop drop)
     {
         if (!Inside(wire, column))
@@ -220,6 +233,8 @@ public sealed class CircuitGrid
             Drop.X => Op.X,
             Drop.Sphere => Op.Sphere,
             Drop.Live => Op.Live,
+            Drop.OnOff => Op.OnOff,
+            Drop.Amps => Op.Amps,
             _ => Op.Empty,
         };
     }
@@ -239,6 +254,91 @@ public sealed class CircuitGrid
     {
         double[]? chances = Chances(wire, column);
         return chances is null ? "" : FormatChances(chances);
+    }
+
+    /// <summary>Chance this wire is on, or null when the cell is not an On/Off block.</summary>
+    public double? OnChance(int wire, int column)
+    {
+        if (!Inside(wire, column) || _cells[wire, column] != Op.OnOff)
+        {
+            return null;
+        }
+
+        return ViewOf(Evolve(column), wire, $"q{wire}").Probability1;
+    }
+
+    /// <summary>Phase-locked amplitudes at an amplitude-matrix cell, or null otherwise.</summary>
+    public Complex[]? AmplitudesAt(int wire, int column)
+    {
+        if (!Inside(wire, column) || _cells[wire, column] != Op.Amps)
+        {
+            return null;
+        }
+
+        return PhaseLocked(Evolve(column));
+    }
+
+    /// <summary>Quirk's On/Off word: On, Off, or a one-decimal percent.</summary>
+    public static string OnOffWord(double probability)
+    {
+        double percent = probability * 100.0;
+        if (percent > 99.95)
+        {
+            return "On";
+        }
+
+        if (percent < 0.05)
+        {
+            return "Off";
+        }
+
+        return percent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    }
+
+    public static string OnOffTip(double probability) =>
+        $"{OnOffWord(probability)}. Chance this wire is on if measured. Later columns stay as they are.";
+
+    public static (int Columns, int Rows) MatrixShape(int count)
+    {
+        if (count <= 2)
+        {
+            return (Math.Max(1, count), 1);
+        }
+
+        int bits = 0;
+        int n = count;
+        while (n > 1)
+        {
+            n >>= 1;
+            bits++;
+        }
+
+        int columns = 1 << (bits / 2);
+        return (columns, count / columns);
+    }
+
+    /// <summary>
+    /// Matrix cell to state index. Columns vary the top wires, rows the lower wires.
+    /// </summary>
+    public static int MatrixIndex(int row, int column, int columns, int wires)
+    {
+        int quirk = row * columns + column;
+        int index = 0;
+        for (int wire = 0; wire < wires; wire++)
+        {
+            if ((quirk & (1 << wire)) != 0)
+            {
+                index |= 1 << (wires - 1 - wire);
+            }
+        }
+
+        return index;
+    }
+
+    public static string AxisLabel(int value, int bits)
+    {
+        string name = Convert.ToString(value, 2).PadLeft(Math.Max(1, bits), '0');
+        return name + "_";
     }
 
     public SceneState BuildScene(SceneState tour)
@@ -264,19 +364,31 @@ public sealed class CircuitGrid
 
                 bool sphere = op == Op.Sphere;
                 bool live = op == Op.Live;
+                bool onOff = op == Op.OnOff;
+                bool amps = op == Op.Amps;
                 double[]? chances = live ? BasisOf(state) : null;
+                Complex[]? amplitudes = amps ? PhaseLocked(state) : null;
                 string label = LabelOf(wire, column);
+                QubitView view = ViewOf(state, wire, $"q{wire}");
                 string tip = sphere
                     ? StateOf(state, wire)
-                    : chances is not null ? FormatChances(chances) : TipOf(op, wire);
+                    : chances is not null
+                        ? FormatChances(chances)
+                        : onOff
+                            ? OnOffTip(view.Probability1)
+                            : amplitudes is not null
+                                ? FormatAmplitudes(amplitudes)
+                                : TipOf(op, wire);
                 marks.Add(new CircuitMark(
                     wire,
                     column,
                     sphere,
                     label,
                     tip,
-                    ViewOf(state, wire, $"q{wire}"),
-                    chances));
+                    view,
+                    chances,
+                    onOff,
+                    amplitudes));
             }
         }
 
@@ -291,7 +403,7 @@ public sealed class CircuitGrid
             CircuitColumnCount = ColumnCount,
             CircuitMarks = marks,
             Eli5 =
-                "The grid starts empty. Drag H, X, CX, a sphere, or Live onto a cell. A gate shows up in that cell and as a block in the 3D grid. A sphere shows the state of that wire after the gates to its left. Live draws the probabilities of the state so far. Each row has a starting state. +row and +col grow the grid. -row and -col shrink it, and the last row and the last column stay.",
+                "The grid starts empty. Drag H, X, CX, a sphere, Live, On/Off, or Amps onto a cell. A gate shows up in that cell and as a block in the 3D grid. A sphere shows the state of that wire after the gates to its left. Live draws the probabilities of the state so far. On/Off shows whether that wire would be on. Amps draws the amplitude matrix. Neither one collapses later columns. Each row has a starting state. +row and +col grow the grid. -row and -col shrink it, and the last row and the last column stay.",
             Qubits = qubits,
             ExampleCount = 0,
             Paused = true,
@@ -462,8 +574,75 @@ public sealed class CircuitGrid
         Op.Target => "CX",
         Op.Sphere => "sphere",
         Op.Live => "live",
+        Op.OnOff => "on",
+        Op.Amps => "amps",
         _ => "",
     };
+
+    private static Complex[] PhaseLocked(Complex[] amp)
+    {
+        int best = 0;
+        double bestMag = 0;
+        for (int i = 0; i < amp.Length; i++)
+        {
+            double mag = amp[i].MagnitudeSquared;
+            if (mag > bestMag)
+            {
+                bestMag = mag;
+                best = i;
+            }
+        }
+
+        Complex pivot = amp[best];
+        double length = pivot.Magnitude;
+        if (length < 1e-12)
+        {
+            return amp;
+        }
+
+        Complex turn = new(pivot.Real / length, -pivot.Imaginary / length);
+        var locked = new Complex[amp.Length];
+        for (int i = 0; i < amp.Length; i++)
+        {
+            locked[i] = amp[i] * turn;
+        }
+
+        return locked;
+    }
+
+    public static string FormatAmplitudes(Complex[] amp)
+    {
+        (int columns, int rows) = MatrixShape(amp.Length);
+        int colBits = 0;
+        int rowBits = 0;
+        int c = columns;
+        int r = rows;
+        while (c > 1)
+        {
+            c >>= 1;
+            colBits++;
+        }
+
+        while (r > 1)
+        {
+            r >>= 1;
+            rowBits++;
+        }
+
+        var lines = new List<string>();
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                int index = MatrixIndex(row, column, columns, colBits + rowBits);
+                Complex value = index < amp.Length ? amp[index] : Complex.Zero;
+                string name = Convert.ToString(index, 2).PadLeft(Math.Max(1, colBits + rowBits), '0');
+                lines.Add($"|{name}> {value}  P={value.MagnitudeSquared:0.000}");
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
 
     private static double[] BasisOf(Complex[] amp)
     {

@@ -1,4 +1,6 @@
 using System.Numerics;
+using Complex = Quantum.Amplitudes.Complex;
+using Quantum.Circuit;
 using Quantum.State;
 using Raylib_cs;
 
@@ -287,7 +289,29 @@ public sealed class StateVisualizer
         foreach (CircuitMark mark in scene.CircuitMarks)
         {
             Vector3 slot = CircuitSlot(mark.Wire, mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount);
-            if (mark.Chances is not null)
+            if (mark.OnOff)
+            {
+                Vector3 center = slot + new Vector3(0f, 0.75f, 0f);
+                targets.Add(new HoverTarget(
+                    HoverKind.OnOff,
+                    CircuitGrid.OnOffWord(mark.View.Probability1),
+                    mark.Tip,
+                    center,
+                    0.9f,
+                    2));
+            }
+            else if (mark.Amplitudes is not null)
+            {
+                Vector3 center = slot + new Vector3(0f, 0.8f, 0f);
+                targets.Add(new HoverTarget(
+                    HoverKind.Amps,
+                    "Amplitudes",
+                    mark.Tip,
+                    center,
+                    1.2f,
+                    2));
+            }
+            else if (mark.Chances is not null)
             {
                 Vector3 center = slot + new Vector3(0f, 0.9f, 0f);
                 targets.Add(new HoverTarget(
@@ -342,7 +366,15 @@ public sealed class StateVisualizer
         foreach (CircuitMark mark in scene.CircuitMarks)
         {
             Vector3 slot = CircuitSlot(mark.Wire, mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount);
-            if (mark.Chances is { } chances)
+            if (mark.OnOff)
+            {
+                DrawOnOffBlock(slot, mark.View.Probability1);
+            }
+            else if (mark.Amplitudes is { } amplitudes)
+            {
+                DrawAmplitudeBoard(slot, amplitudes);
+            }
+            else if (mark.Chances is { } chances)
             {
                 DrawChanceBoxes(slot, chances);
             }
@@ -597,6 +629,92 @@ public sealed class StateVisualizer
 
         Vector3 c = origin + new Vector3(0f, h * 0.5f, 0f);
         Raylib.DrawCubeV(c, new Vector3(0.22f, h, 0.22f), Raylib.Fade(color, 0.45f));
+    }
+
+    private void DrawOnOffBlock(Vector3 slot, double chance)
+    {
+        const float panelH = 1.45f;
+        const float panelW = 1.05f;
+        const float thick = 0.16f;
+        var paper = new Color(236, 240, 232, 255);
+        var ink = new Color(70, 210, 80, 255);
+        Raylib.DrawCubeV(slot + new Vector3(0f, panelH * 0.5f, 0f), new Vector3(panelW, panelH, thick), paper);
+        float h = (float)Math.Clamp(chance, 0, 1) * panelH;
+        if (h > 0.02f)
+        {
+            Raylib.DrawCubeV(
+                slot + new Vector3(0f, h * 0.5f, thick * 0.55f),
+                new Vector3(panelW * 0.92f, h, thick * 0.4f),
+                ink);
+        }
+
+        _badgeLabels.Add((slot + new Vector3(0f, panelH * 0.55f, 0.2f), CircuitGrid.OnOffWord(chance)));
+    }
+
+    private void DrawAmplitudeBoard(Vector3 slot, Complex[] amplitudes)
+    {
+        (int columns, int rows) = CircuitGrid.MatrixShape(amplitudes.Length);
+        int colBits = columns <= 1 ? 0 : (int)Math.Log2(columns);
+        int rowBits = rows <= 1 ? 0 : (int)Math.Log2(rows);
+        float cell = Math.Min(0.7f, 2.1f / Math.Max(columns, rows));
+        float width = cell * columns;
+        float height = cell * rows;
+        var paper = new Color(232, 244, 252, 255);
+        var wash = new Color(36, 110, 200, 255);
+        var disk = new Color(120, 214, 240, 255);
+        Vector3 origin = slot + new Vector3(-width * 0.5f, 0f, 0f);
+        Raylib.DrawCubeV(
+            origin + new Vector3(width * 0.5f, height * 0.5f, -0.06f),
+            new Vector3(width, height, 0.08f),
+            paper);
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                int index = CircuitGrid.MatrixIndex(row, column, columns, colBits + rowBits);
+                Complex value = index < amplitudes.Length ? amplitudes[index] : Complex.Zero;
+                float x = (column + 0.5f) * cell;
+                float top = height - row * cell;
+                float y = top - cell;
+                double p = value.MagnitudeSquared;
+                if (p > 0.01)
+                {
+                    float fill = (float)p * cell * 0.9f;
+                    Raylib.DrawCubeV(
+                        origin + new Vector3(x, y + fill * 0.5f, 0.04f),
+                        new Vector3(cell * 0.86f, fill, 0.08f),
+                        wash);
+                }
+
+                float mag = (float)value.Magnitude;
+                float radius = mag * cell * 0.42f;
+                if (radius > 0.04f)
+                {
+                    Vector3 center = origin + new Vector3(x, y + cell * 0.5f, 0.12f);
+                    Raylib.DrawSphere(center, radius, disk);
+                }
+            }
+        }
+
+        if (columns > 1)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                _jointLabels.Add((
+                    origin + new Vector3((column + 0.5f) * cell, -0.05f, 0.1f),
+                    CircuitGrid.AxisLabel(column, colBits)));
+            }
+        }
+
+        if (rows > 1)
+        {
+            for (int row = 0; row < rows; row++)
+            {
+                _jointLabels.Add((
+                    origin + new Vector3(width + 0.05f, height - (row + 0.5f) * cell, 0.1f),
+                    CircuitGrid.AxisLabel(row, rowBits)));
+            }
+        }
     }
 
     private void DrawChanceBoxes(Vector3 slot, double[] chances)

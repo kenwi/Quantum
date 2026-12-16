@@ -1,4 +1,5 @@
 using System.Numerics;
+using Complex = Quantum.Amplitudes.Complex;
 using Quantum.Circuit;
 using Raylib_cs;
 
@@ -17,6 +18,8 @@ internal sealed class CircuitPanel
         Cnot,
         Sphere,
         Live,
+        OnOff,
+        Amps,
     }
 
     private const float TipDelay = 0.5f;
@@ -31,6 +34,8 @@ internal sealed class CircuitPanel
     private Rectangle _palCx;
     private Rectangle _palSphere;
     private Rectangle _palLive;
+    private Rectangle _palOn;
+    private Rectangle _palAmps;
     private Rectangle _btnRow;
     private Rectangle _btnRowRemove;
     private Rectangle _btnCol;
@@ -89,6 +94,8 @@ internal sealed class CircuitPanel
                     DragKind.Cnot => CircuitGrid.Drop.Cnot,
                     DragKind.Sphere => CircuitGrid.Drop.Sphere,
                     DragKind.Live => CircuitGrid.Drop.Live,
+                    DragKind.OnOff => CircuitGrid.Drop.OnOff,
+                    DragKind.Amps => CircuitGrid.Drop.Amps,
                     _ => CircuitGrid.Drop.H,
                 };
                 _grid.DropOn(wire, column, drop);
@@ -134,6 +141,18 @@ internal sealed class CircuitPanel
         if (Contains(_palLive, uiMouse))
         {
             BeginDrag(DragKind.Live);
+            return;
+        }
+
+        if (Contains(_palOn, uiMouse))
+        {
+            BeginDrag(DragKind.OnOff);
+            return;
+        }
+
+        if (Contains(_palAmps, uiMouse))
+        {
+            BeginDrag(DragKind.Amps);
             return;
         }
 
@@ -217,6 +236,8 @@ internal sealed class CircuitPanel
         DrawButton(_palCx, "CX", false);
         DrawButton(_palSphere, "Sphere", false);
         DrawButton(_palLive, "Live", false);
+        DrawButton(_palOn, "On/Off", false);
+        DrawButton(_palAmps, "Amps", false);
         DrawButton(_btnRow, "+row", false);
         DrawButton(_btnRowRemove, "-row", false, _grid.WireCount > 1);
         DrawButton(_btnCol, "+col", false);
@@ -229,7 +250,12 @@ internal sealed class CircuitPanel
             DrawButton(_starts[wire], CircuitGrid.StartLabel(_grid.Initial(wire)), false);
             for (int column = 0; column < _grid.ColumnCount; column++)
             {
-                DrawCell(_cells[wire, column], _grid.Cell(wire, column), _grid.Chances(wire, column));
+                DrawCell(
+                    _cells[wire, column],
+                    _grid.Cell(wire, column),
+                    _grid.Chances(wire, column),
+                    _grid.OnChance(wire, column),
+                    _grid.AmplitudesAt(wire, column));
             }
         }
 
@@ -241,6 +267,8 @@ internal sealed class CircuitPanel
                 DragKind.Cnot => "CX",
                 DragKind.Sphere => "Sphere",
                 DragKind.Live => "Live",
+                DragKind.OnOff => "On/Off",
+                DragKind.Amps => "Amps",
                 _ => "H",
             };
             DrawButton(new Rectangle(_uiMouse.X - 22, _uiMouse.Y - 14, 64, 28), label, true);
@@ -329,6 +357,8 @@ internal sealed class CircuitPanel
             ("cx", _palCx, "CNOT. The cell you drop on is the control. The next row is the target."),
             ("sphere", _palSphere, "Bloch sphere. Drop it on a cell to draw that wire's state there."),
             ("live", _palLive, "Live state. Drop it on a cell to draw the probabilities of the state so far."),
+            ("on", _palOn, "On or Off. Drop it on a wire to show whether that wire would be on. It does not collapse later columns."),
+            ("amps", _palAmps, "Amplitude matrix. Drop it on a column to draw each amplitude of the state so far."),
             ("row", _btnRow, "Add a wire. The new row starts as sure 0."),
             ("row-remove", _btnRowRemove, "Remove the last wire. The last remaining row stays."),
             ("col", _btnCol, "Add a column on the right."),
@@ -354,7 +384,15 @@ internal sealed class CircuitPanel
                 CircuitGrid.Op op = _grid.Cell(wire, column);
                 if (op != CircuitGrid.Op.Empty && Contains(_cells[wire, column], _uiMouse))
                 {
-                    string text = op == CircuitGrid.Op.Live ? _grid.ChanceTip(wire, column) : Tip(op, wire);
+                    string text = op switch
+                    {
+                        CircuitGrid.Op.Live => _grid.ChanceTip(wire, column),
+                        CircuitGrid.Op.OnOff => CircuitGrid.OnOffTip(_grid.OnChance(wire, column) ?? 0),
+                        CircuitGrid.Op.Amps => _grid.AmplitudesAt(wire, column) is { } amps
+                            ? CircuitGrid.FormatAmplitudes(amps)
+                            : "",
+                        _ => Tip(op, wire),
+                    };
                     return ($"cell-{wire}-{column}", _cells[wire, column], text);
                 }
             }
@@ -455,8 +493,10 @@ internal sealed class CircuitPanel
         _palCx = new Rectangle(palX + (palW + gap) * 2, y, palW + 8, btnH);
         _palSphere = new Rectangle((int)_palCx.X + palW + 8 + gap, y, compact ? 58 : 72, btnH);
         _palLive = new Rectangle((int)_palSphere.X + (int)_palSphere.Width + gap, y, compact ? 52 : 64, btnH);
+        _palOn = new Rectangle((int)_palLive.X + (int)_palLive.Width + gap, y, compact ? 62 : 78, btnH);
+        _palAmps = new Rectangle((int)_palOn.X + (int)_palOn.Width + gap, y, compact ? 52 : 68, btnH);
         int growW = compact ? 48 : 58;
-        _btnRow = new Rectangle((int)_palLive.X + (int)_palLive.Width + gap, y, growW, btnH);
+        _btnRow = new Rectangle((int)_palAmps.X + (int)_palAmps.Width + gap, y, growW, btnH);
         _btnRowRemove = new Rectangle((int)_btnRow.X + growW + gap, y, growW, btnH);
         _btnCol = new Rectangle((int)_btnRowRemove.X + growW + gap, y, growW, btnH);
         _btnColRemove = new Rectangle((int)_btnCol.X + growW + gap, y, growW, btnH);
@@ -517,8 +557,25 @@ internal sealed class CircuitPanel
         return false;
     }
 
-    private static void DrawCell(Rectangle rect, CircuitGrid.Op op, double[]? chances)
+    private static void DrawCell(
+        Rectangle rect,
+        CircuitGrid.Op op,
+        double[]? chances,
+        double? onChance,
+        Complex[]? amplitudes)
     {
+        if (op == CircuitGrid.Op.OnOff && onChance is double chance)
+        {
+            DrawOnOff(rect, chance);
+            return;
+        }
+
+        if (op == CircuitGrid.Op.Amps && amplitudes is { Length: > 0 })
+        {
+            DrawAmplitudeMatrix(rect, amplitudes);
+            return;
+        }
+
         bool filled = op != CircuitGrid.Op.Empty;
         Raylib.DrawRectangleRec(rect, filled ? new Color(32, 44, 62, 255) : new Color(22, 26, 36, 255));
         Raylib.DrawRectangleLinesEx(rect, 1, filled ? Palette.Accent : Palette.Grid);
@@ -558,6 +615,119 @@ internal sealed class CircuitPanel
                 Raylib.DrawLine(cx, cy - (int)radius, cx, cy + (int)radius, Palette.Accent);
                 break;
         }
+    }
+
+    private static void DrawOnOff(Rectangle rect, double chance)
+    {
+        var paper = new Color(236, 240, 232, 255);
+        var ink = new Color(70, 210, 80, 255);
+        Raylib.DrawRectangleRec(rect, paper);
+        Raylib.DrawRectangleLinesEx(rect, 1, Palette.Accent);
+        int fillH = (int)Math.Round(rect.Height * Math.Clamp(chance, 0, 1));
+        if (fillH > 0)
+        {
+            Raylib.DrawRectangle((int)rect.X, (int)(rect.Y + rect.Height - fillH), (int)rect.Width, fillH, ink);
+        }
+
+        string word = CircuitGrid.OnOffWord(chance);
+        int size = rect.Width < 70 ? 16 : 22;
+        int tw = UiType.Width(word, size);
+        UiType.Draw(
+            word,
+            (int)(rect.X + (rect.Width - tw) * 0.5f),
+            (int)(rect.Y + (rect.Height - size) * 0.5f),
+            size,
+            new Color(16, 24, 20, 255));
+    }
+
+    private static void DrawAmplitudeMatrix(Rectangle rect, Complex[] amplitudes)
+    {
+        (int columns, int rows) = CircuitGrid.MatrixShape(amplitudes.Length);
+        int colBits = columns <= 1 ? 0 : (int)Math.Log2(columns);
+        int rowBits = rows <= 1 ? 0 : (int)Math.Log2(rows);
+        int pad = 6;
+        int side = rows > 1 ? 36 : 0;
+        int foot = columns > 1 ? 22 : 0;
+        float roomW = Math.Max(8f, rect.Width - pad * 2 - side);
+        float roomH = Math.Max(8f, rect.Height - pad * 2 - foot);
+        float cell = Math.Min(roomW / columns, roomH / rows);
+        float originX = rect.X + pad;
+        float originY = rect.Y + pad;
+        var paper = new Color(232, 244, 252, 255);
+        var wash = new Color(36, 110, 200, 255);
+        var disk = new Color(120, 214, 240, 255);
+        Raylib.DrawRectangle((int)originX, (int)originY, (int)(cell * columns), (int)(cell * rows), paper);
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                int index = CircuitGrid.MatrixIndex(row, column, columns, colBits + rowBits);
+                Complex value = index < amplitudes.Length ? amplitudes[index] : Complex.Zero;
+                float x = originX + column * cell;
+                float y = originY + row * cell;
+                double p = value.MagnitudeSquared;
+                int fillH = (int)Math.Round(cell * p);
+                if (fillH > 0)
+                {
+                    Raylib.DrawRectangle((int)x, (int)(y + cell - fillH), (int)Math.Ceiling(cell), fillH, wash);
+                }
+
+                float mag = (float)value.Magnitude;
+                float radius = mag * cell * 0.46f;
+                int cx = (int)(x + cell * 0.5f);
+                int cy = (int)(y + cell * 0.5f);
+                if (radius > 1.5f)
+                {
+                    Raylib.DrawCircle(cx, cy, radius, disk);
+                    Raylib.DrawCircleLines(cx, cy, radius, new Color(20, 40, 60, 255));
+                    float reach = Math.Max(radius, cell * 0.2f);
+                    Raylib.DrawLine(
+                        cx,
+                        cy,
+                        cx + (int)(value.Real / Math.Max(mag, 1e-6f) * reach),
+                        cy - (int)(value.Imaginary / Math.Max(mag, 1e-6f) * reach),
+                        new Color(20, 24, 32, 255));
+                }
+
+                Raylib.DrawRectangleLines((int)x, (int)y, (int)Math.Ceiling(cell), (int)Math.Ceiling(cell), new Color(170, 186, 198, 255));
+            }
+        }
+
+        int labelSize = 13;
+        if (columns > 1)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                DrawAxisMark(
+                    CircuitGrid.AxisLabel(column, colBits),
+                    (int)(originX + column * cell),
+                    (int)(originY + cell * rows + 2),
+                    (int)cell,
+                    labelSize,
+                    centered: true);
+            }
+        }
+
+        if (rows > 1)
+        {
+            for (int row = 0; row < rows; row++)
+            {
+                DrawAxisMark(
+                    CircuitGrid.AxisLabel(row, rowBits),
+                    (int)(originX + cell * columns + 4),
+                    (int)(originY + row * cell + (cell - labelSize) * 0.5f),
+                    side - 6,
+                    labelSize,
+                    centered: false);
+            }
+        }
+    }
+
+    private static void DrawAxisMark(string name, int x, int y, int width, int size, bool centered)
+    {
+        int tw = UiType.Width(name, size, UiFace.Regular);
+        int drawX = centered ? x + Math.Max(0, (width - tw) / 2) : x;
+        UiType.Draw(name, drawX, y, size, Palette.Title, UiFace.Regular);
     }
 
     private static void DrawChanceBoxes(Rectangle rect, double[] chances)

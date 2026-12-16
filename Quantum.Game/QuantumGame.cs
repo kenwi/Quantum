@@ -42,7 +42,7 @@ public sealed class QuantumGame : GameBase
             "manual tour + live Bloch edits.");
 
         string? circuitMode = Environment.GetEnvironmentVariable("QUANTUM_CIRCUIT");
-        if (circuitMode is "bell" or "open" or "placed" or "live")
+        if (circuitMode is "bell" or "open" or "placed" or "live" or "measure")
         {
             _circuit.Enter(_tour);
             if (circuitMode == "placed")
@@ -52,6 +52,10 @@ public sealed class QuantumGame : GameBase
             else if (circuitMode == "live")
             {
                 _circuit.PlaceLive();
+            }
+            else if (circuitMode == "measure")
+            {
+                _circuit.PlaceMeasure();
             }
         }
 

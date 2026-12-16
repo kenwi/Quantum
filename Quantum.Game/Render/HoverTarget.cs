@@ -19,6 +19,8 @@ public enum HoverKind
     GateChip,
     Grid,
     LiveState,
+    OnOff,
+    Amps,
 }
 
 /// <summary>
