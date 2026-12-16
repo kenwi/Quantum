@@ -71,14 +71,20 @@ internal static class Hud
             footerColor);
 
         Raylib.DrawText(
-            UiFrame.Fit(
-                "I explain   H help   F clean 3D   SPACE pause   [ ] step   +/- zoom   Tab wire   X/M gates   Esc quit",
-                frame.SmallSize,
-                (int)frame.Hotkeys.Width),
+            frame.HotkeyLine,
             (int)frame.Hotkeys.X,
             (int)frame.Hotkeys.Y,
-            frame.SmallSize,
+            frame.HotkeySize,
             Palette.Dim);
+        if (!string.IsNullOrEmpty(frame.HotkeyLine2))
+        {
+            Raylib.DrawText(
+                frame.HotkeyLine2,
+                (int)frame.Hotkeys.X,
+                (int)frame.Hotkeys.Y + frame.HotkeySize + 2,
+                frame.HotkeySize,
+                Palette.Dim);
+        }
 
         DrawQubitLegend(scene, frame);
         controls.Draw(scene);

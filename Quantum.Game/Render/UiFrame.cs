@@ -27,7 +27,13 @@ internal static class UiFrame
         Rectangle Hotkeys,
         Rectangle Popup,
         Rectangle TooltipSlot,
-        int LiveRowHeight);
+        int LiveRowHeight,
+        int HotkeySize,
+        string HotkeyLine,
+        string HotkeyLine2);
+
+    public const string Hotkeys =
+        "I explain   H help   F clean 3D   SPACE pause   [ ] step   +/- zoom   Tab wire   X/M gates   Esc quit";
 
     public static Metrics Measure(int qubitCount)
     {
@@ -56,8 +62,32 @@ internal static class UiFrame
         int subY = titleY + titleSize + 4;
         int top = subY + subSize + (tight ? 8 : 12);
 
+        int lineW = width - margin * 2;
+        int hotkeySize = smallSize;
+        string hotkeyLine = Hotkeys;
+        string hotkeyLine2 = string.Empty;
+        if (Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW)
+        {
+            while (hotkeySize > 12 && Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW)
+            {
+                hotkeySize--;
+            }
+
+            if (Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW)
+            {
+                (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySize, lineW);
+                while (hotkeySize > 11 &&
+                       (Raylib.MeasureText(hotkeyLine, hotkeySize) > lineW ||
+                        Raylib.MeasureText(hotkeyLine2, hotkeySize) > lineW))
+                {
+                    hotkeySize--;
+                    (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySize, lineW);
+                }
+            }
+        }
+
         int explainH = bodySize + 2;
-        int hotkeyH = smallSize + 2;
+        int hotkeyH = string.IsNullOrEmpty(hotkeyLine2) ? hotkeySize + 2 : hotkeySize * 2 + 6;
         int bottom = (tight ? 8 : 12) + explainH + 4 + hotkeyH + (tight ? 6 : 10);
         var explain = new Rectangle(margin, height - bottom + (tight ? 6 : 10), width - margin * 2, explainH);
         var hotkeys = new Rectangle(margin, explain.Y + explainH + 4, width - margin * 2, hotkeyH);
@@ -91,9 +121,16 @@ internal static class UiFrame
             tweak = new Rectangle(margin, tweak.Y, tweakW, tweak.Height);
         }
 
-        int popW = Math.Min(tight ? 560 : 680, width - margin * 2);
-        int popH = Math.Min(tight ? 320 : 420, height - margin * 2);
-        var popup = new Rectangle((width - popW) / 2f, (height - popH) / 2f, popW, popH);
+        int popW = Math.Min(tight ? 560 : 720, width - margin * 2);
+        int bandTop = top + (tight ? 4 : 8);
+        int bandBottom = height - bottom - (tight ? 4 : 8);
+        int available = Math.Max(120, bandBottom - bandTop);
+        int popH = Math.Min(tight ? available : Math.Min(640, available), available);
+        var popup = new Rectangle(
+            (width - popW) / 2f,
+            bandTop + (available - popH) / 2f,
+            popW,
+            popH);
 
         // Open band under the header, left of the live-state panel, above the tweak panel.
         float slotX = margin;
@@ -133,7 +170,40 @@ internal static class UiFrame
             hotkeys,
             popup,
             slot,
-            rowH);
+            rowH,
+            hotkeySize,
+            hotkeyLine,
+            hotkeyLine2);
+    }
+
+    /// <summary>
+    /// Break the hotkey line on its wide gaps so both pieces fit. Never ends on an ellipsis.
+    /// </summary>
+    private static (string First, string Second) SplitHotkeys(int fontSize, int maxWidth)
+    {
+        string[] parts = Hotkeys.Split("   ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var first = new List<string>();
+        var second = new List<string>();
+        foreach (string part in parts)
+        {
+            string trial = first.Count == 0 ? part : string.Join("   ", first) + "   " + part;
+            if (second.Count == 0 && Raylib.MeasureText(trial, fontSize) <= maxWidth)
+            {
+                first.Add(part);
+            }
+            else
+            {
+                second.Add(part);
+            }
+        }
+
+        if (first.Count == 0 && second.Count > 0)
+        {
+            first.Add(second[0]);
+            second.RemoveAt(0);
+        }
+
+        return (string.Join("   ", first), string.Join("   ", second));
     }
 
     public static string Fit(string? text, int fontSize, int maxWidth)

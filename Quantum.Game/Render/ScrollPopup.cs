@@ -273,7 +273,8 @@ internal sealed class ScrollPopup
 
         int headerBottom = y + Pad + TitleSize + 28;
         int footerTop = y + h - FooterSize - 28;
-        _viewHeight = Math.Max(40, footerTop - headerBottom - 10);
+        const int hintGap = 16;
+        _viewHeight = Math.Max(40, footerTop - headerBottom - hintGap);
 
         string body = scene.ShowHelp ? HelpBody : scene.Eli5;
         int textWidth = Math.Max(40, w - Pad * 2 - 18);
@@ -296,8 +297,8 @@ internal sealed class ScrollPopup
 
         DrawScrollbar(x, headerBottom, w, _viewHeight);
 
-        // Cover any glyph that would otherwise sit on the hint line.
-        Raylib.DrawRectangle(x + 6, footerTop - 8, w - 12, h - (footerTop - y) - 4, Palette.Tooltip);
+        // Hint sits below the body with a clear gap. The cover starts at the hint, not over the last line.
+        Raylib.DrawRectangle(x + 6, footerTop, w - 12, h - (footerTop - y) - 4, Palette.Tooltip);
 
         string closeHint = scene.ShowHelp ? "H or Esc to close" : "I or Esc to close";
         string hint = _contentHeight > _viewHeight
@@ -341,7 +342,7 @@ internal sealed class ScrollPopup
         _contentHeight = lines.Count * (BodySize + LineGap);
         int headerBottom = (int)_box.Y + Pad + TitleSize + 28;
         int footerTop = (int)_box.Y + (int)_box.Height - FooterSize - 28;
-        _viewHeight = Math.Max(40, footerTop - headerBottom - 10);
+        _viewHeight = Math.Max(40, footerTop - headerBottom - 16);
         ClampScroll();
     }
 
