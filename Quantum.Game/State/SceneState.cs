@@ -11,6 +11,11 @@ public sealed class SceneState
     public required string Explanation { get; init; }
     public required string Eli5 { get; init; }
     public required IReadOnlyList<QubitView> Qubits { get; init; }
+
+    /// <summary>
+    /// One Bloch pair per circuit column, left to right. Null on the lesson tour.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<QubitView>>? CircuitColumns { get; init; }
     public string? OutcomeNote { get; init; }
     public int ExampleIndex { get; init; }
     public int ExampleCount { get; init; }

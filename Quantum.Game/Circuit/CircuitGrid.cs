@@ -169,6 +169,59 @@ public sealed class CircuitGrid
         return readouts;
     }
 
+    private List<QubitView[]> ColumnViews()
+    {
+        var columns = new List<QubitView[]>(Columns);
+        StateVector state = Fresh();
+        for (int column = 0; column < Columns; column++)
+        {
+            ApplyColumn(state, column);
+            bool mixed = !state.TryProduct(out Qubit q0, out Qubit q1);
+            var pair = new QubitView[Wires];
+            for (int wire = 0; wire < Wires; wire++)
+            {
+                double? column0 = null;
+                double? column1 = null;
+                if (mixed)
+                {
+                    (double p0, double p1, _, _, _) = state.Reduced(wire);
+                    column0 = p0;
+                    column1 = p1;
+                }
+
+                pair[wire] = new QubitView
+                {
+                    Label = wire == 0 ? "q0" : "q1",
+                    Qubit = wire == 0 ? q0 : q1,
+                    GateBadge = ColumnBadge(wire, column),
+                    Mixed = mixed,
+                    HideColumns = true,
+                    Column0 = column0,
+                    Column1 = column1,
+                };
+            }
+
+            columns.Add(pair);
+        }
+
+        return columns;
+    }
+
+    private string? ColumnBadge(int wire, int column)
+    {
+        if (TryCnot(column, out int control, out _) && wire == control)
+        {
+            return "CX";
+        }
+
+        return _cells[wire, column] switch
+        {
+            Op.H => "H",
+            Op.X => "X",
+            _ => null,
+        };
+    }
+
     private static StateVector Fresh() => StateVector.FromProduct(Qubit.Zero, Qubit.Zero);
 
     private void ApplyColumn(StateVector state, int column)
@@ -223,7 +276,8 @@ public sealed class CircuitGrid
         {
             Title = "Circuit",
             Subtitle = "Two wires, left to right",
-            Explanation = "Each column shows the state so far. The spheres are the state after the last column.",
+            Explanation = "Each column is a pair of spheres, left to right. The bars under the grid match that column.",
+            CircuitColumns = ColumnViews(),
             Eli5 =
                 "The grid stays on screen. Each row is a wire and time moves left to right. Beside every column is the state after that column: a small Bloch disk for each wire, and four bars for the pair chances 00, 01, 10, and 11. Drag H, X, or CX from the palette onto a cell. A click still cycles empty, H, and X. Two clicks in one column still place CNOT, control then target. Clear empties the grid.",
             Qubits = qubits,
