@@ -239,7 +239,7 @@ internal sealed class CircuitPanel
         bool compact = _band.Height < 240;
         int bodySize = compact ? 13 : 15;
 
-        Raylib.DrawRectangleRec(_band, new Color(18, 22, 32, 255));
+        Raylib.DrawRectangleRec(_band, Palette.Panel);
         Raylib.DrawRectangleLinesEx(_band, 1, Palette.Grid);
         DrawButton(_btnCircuit, "Circuit", true);
         DrawButton(_btnClear, "Clear", false);
@@ -500,7 +500,8 @@ internal sealed class CircuitPanel
             top = Math.Max(8, bottom - 220);
         }
 
-        _band = new Rectangle(frame.Margin, top, Math.Max(280, right - frame.Margin), bottom - top);
+        float maxWidth = Math.Max(280, right - frame.Margin);
+        _band = new Rectangle(frame.Margin, top, maxWidth, bottom - top);
         EnsureCells();
 
         int x = (int)_band.X + 10;
@@ -531,14 +532,17 @@ internal sealed class CircuitPanel
         int gridTop = y + btnH + 12;
         int gridBottom = (int)_band.Y + (int)_band.Height - 10;
         int availableH = Math.Max(36, gridBottom - gridTop);
-        int availableW = (int)_band.Width - 20 - labelW - stateW - 8;
         int colGap = 8;
         int rowGap = 8;
-        int cell = Math.Max(
-            18,
-            Math.Min(
-                (availableW - colGap * (_grid.ColumnCount - 1)) / _grid.ColumnCount,
-                (availableH - rowGap * (_grid.WireCount - 1)) / _grid.WireCount));
+        int columnCount = Math.Max(1, _grid.ColumnCount);
+        int wires = Math.Max(1, _grid.WireCount);
+        int cell = Math.Max(18, (availableH - rowGap * (wires - 1)) / wires);
+        int innerMax = Math.Max(cell, (int)maxWidth - 20 - labelW - stateW - 8);
+        int widthFit = Math.Max(18, (innerMax - colGap * (columnCount - 1)) / columnCount);
+        if (cell > widthFit)
+        {
+            cell = widthFit;
+        }
         int originX = x + labelW + stateW + 8;
         int strideX = cell + colGap;
         int strideY = cell + rowGap;
@@ -630,6 +634,41 @@ internal sealed class CircuitPanel
                 contentBottom = Math.Max(contentBottom, lowest.Y + lowest.Height + 4 + block.AxisSize);
             }
         }
+
+        float contentRight = _btnColRemove.X + _btnColRemove.Width;
+        for (int wire = 0; wire < _grid.WireCount; wire++)
+        {
+            for (int column = 0; column < _grid.ColumnCount; column++)
+            {
+                Rectangle rect = _cells[wire, column];
+                contentRight = Math.Max(contentRight, rect.X + rect.Width);
+            }
+        }
+
+        foreach (AmpDraw block in _ampDraws)
+        {
+            if (block.Rows > 1 && block.Columns > 0)
+            {
+                Rectangle edge = block.Cells[0, block.Columns - 1];
+                int rowBits = 0;
+                (_, int dataRows) = CircuitGrid.MatrixShape(block.Values.Length);
+                if (dataRows > 1)
+                {
+                    rowBits = (int)Math.Log2(dataRows);
+                }
+
+                int side = 0;
+                for (int row = 0; row < block.Rows; row++)
+                {
+                    side = Math.Max(side, UiType.Width(CircuitGrid.AxisLabel(row, rowBits), block.AxisSize, UiFace.Regular) + 10);
+                }
+
+                contentRight = Math.Max(contentRight, edge.X + edge.Width + side);
+            }
+        }
+
+        float fitted = Math.Max(contentRight + 10 - _band.X, _btnColRemove.X + _btnColRemove.Width + 10 - _band.X);
+        _band.Width = Math.Min(maxWidth, Math.Max(280, fitted));
 
         int limit = (int)_band.Y + (int)_band.Height - 10;
         int overflow = (int)Math.Ceiling(contentBottom - limit);
