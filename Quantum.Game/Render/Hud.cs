@@ -16,6 +16,7 @@ internal static class Hud
         HoverTarget? hover,
         Vector2 uiMouse,
         ControlPanel controls,
+        CircuitPanel circuit,
         ScrollPopup popup,
         float uiZoom,
         float scaleToastSeconds,
@@ -38,7 +39,9 @@ internal static class Hud
         }
 
         int exampleSize = frame.SmallSize;
-        string progress = $"Example {scene.ExampleIndex + 1}/{scene.ExampleCount}";
+        string progress = scene.ExampleCount <= 0
+            ? "Circuit"
+            : $"Example {scene.ExampleIndex + 1}/{scene.ExampleCount}";
         int exampleMax = (int)frame.Help.X - frame.Margin - 8;
         UiType.Draw(UiFrame.Fit(progress, exampleSize, exampleMax), frame.Margin, frame.Margin + 3, exampleSize, Palette.Dim);
 
@@ -97,7 +100,14 @@ internal static class Hud
 
         DrawQubitLegend(scene, frame);
         DrawKetLabels(ketAnchors, frame, scene);
-        controls.Draw(scene);
+        if (circuit.Open)
+        {
+            circuit.Draw();
+        }
+        else
+        {
+            controls.Draw(scene);
+        }
 
         if (scaleToastSeconds > 0f)
         {
