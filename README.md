@@ -64,7 +64,8 @@ The desktop host opens a 1440x900 window. The web host prints a DevServer URL.
 | Input | Action |
 |-------|--------|
 | SPACE / Pause button | Toggle AUTO play vs PAUSED (manual) |
-| N / P or [ / ] / Next Prev buttons | Step example; stays paused |
+| N / ] / Page Up / Next | Next example; stays paused |
+| P / [ / Page Down / Prev | Previous example; stays paused |
 | 1-9 | Jump to example (paused) |
 | I / `i` chip | Toggle the plain-language popup for this example |
 | H / Help chip | Toggle scrollable hotkey/controls popup |
