@@ -560,8 +560,11 @@ internal sealed class CircuitPanel
                     continue;
                 }
 
-                (int columns, int rows) = CircuitGrid.MatrixShape(amplitudes.Length);
-                int rowBits = rows <= 1 ? 0 : (int)Math.Log2(rows);
+                (int columns, int rows) = CircuitGrid.AmpSpan(_grid.WireCount);
+                columns = Math.Min(columns, _grid.ColumnCount - column);
+                rows = Math.Min(rows, _grid.WireCount - wire);
+                (_, int dataRows) = CircuitGrid.MatrixShape(amplitudes.Length);
+                int rowBits = dataRows <= 1 ? 0 : (int)Math.Log2(dataRows);
                 int side = 0;
                 if (rows > 1)
                 {
@@ -613,13 +616,11 @@ internal sealed class CircuitPanel
         float contentBottom = gridTop + _grid.WireCount * strideY - rowGap;
         foreach (AmpDraw block in _ampDraws)
         {
-            float x0 = colX[block.Column];
-            float y0 = gridTop + block.Wire * strideY;
             for (int row = 0; row < block.Rows; row++)
             {
                 for (int column = 0; column < block.Columns; column++)
                 {
-                    block.Cells[row, column] = new Rectangle(x0 + column * strideX, y0 + row * strideY, cell, cell);
+                    block.Cells[row, column] = _cells[block.Wire + row, block.Column + column];
                 }
             }
 
@@ -833,8 +834,9 @@ internal sealed class CircuitPanel
 
     private static void DrawAmplitudeMatrix(AmpDraw block)
     {
-        int colBits = block.Columns <= 1 ? 0 : (int)Math.Log2(block.Columns);
-        int rowBits = block.Rows <= 1 ? 0 : (int)Math.Log2(block.Rows);
+        (int dataColumns, int dataRows) = CircuitGrid.MatrixShape(block.Values.Length);
+        int colBits = dataColumns <= 1 ? 0 : (int)Math.Log2(dataColumns);
+        int rowBits = dataRows <= 1 ? 0 : (int)Math.Log2(dataRows);
         var fill = new Color(22, 26, 36, 255);
         var wash = new Color(36, 110, 200, 255);
         var disk = new Color(120, 214, 240, 255);
@@ -843,7 +845,7 @@ internal sealed class CircuitPanel
             for (int column = 0; column < block.Columns; column++)
             {
                 Rectangle rect = block.Cells[row, column];
-                int index = CircuitGrid.MatrixIndex(row, column, block.Columns, colBits + rowBits);
+                int index = CircuitGrid.MatrixIndex(row, column, dataColumns, colBits + rowBits);
                 Complex value = index < block.Values.Length ? block.Values[index] : Complex.Zero;
                 Raylib.DrawRectangleRec(rect, fill);
                 double p = value.MagnitudeSquared;
