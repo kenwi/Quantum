@@ -88,7 +88,8 @@ Shared scrollable popup (ELI5 or Help): mouse wheel, Up/Down (or J/K), PgUp/PgDn
 | H gate button | Hadamard (keyboard H opens Help, not the gate) |
 | S gate button | Quarter turn around Z (keyboard S saves a screenshot) |
 | Red button | Red-axis question on both wires of an entangled pair |
-| Circuit button | Open the two-wire grid beside the 3D view. Drag H, X, or CX onto a cell. Each column shows the Bloch disks and pair chances so far. A click still cycles empty, H, and X. Clear empties the grid |
+| Circuit button | Open the two-wire grid beside the 3D view. Drag H, X, or CX onto a cell. Each column shows the Bloch disks and pair chances so far, and the 3D scene draws a Bloch pair for that column. A click still cycles empty, H, and X. Clear empties the grid |
+| Enter | Hide or show the circuit grid. A focused text field keeps the key |
 
 ### Camera and misc
 

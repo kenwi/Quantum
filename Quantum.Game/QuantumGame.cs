@@ -152,6 +152,14 @@ public sealed class QuantumGame : GameBase
             }
         }
 
+        // Enter hides the circuit grid. A text field that owns the keyboard keeps the key.
+        if (_circuit.Open &&
+            !TextField.Focused &&
+            (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.KpEnter)))
+        {
+            _circuit.ToggleGrid();
+        }
+
         if (Raylib.IsKeyPressed(KeyboardKey.Escape))
         {
             if (_tour.PopupOpen)

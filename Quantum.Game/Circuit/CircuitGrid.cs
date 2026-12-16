@@ -30,6 +30,9 @@ public sealed class CircuitGrid
 
     public bool Open { get; private set; }
 
+    /// <summary>The bottom grid. Enter toggles this while the circuit is open.</summary>
+    public bool GridShown { get; private set; } = true;
+
     public readonly record struct WireReadout(float X, float Y, float Z, double P0, double P1)
     {
         public float Length => MathF.Sqrt(X * X + Y * Y + Z * Z);
@@ -55,10 +58,13 @@ public sealed class CircuitGrid
     public void Enter(ExampleTour tour)
     {
         Open = true;
+        GridShown = true;
         tour.Pause();
     }
 
     public void Leave() => Open = false;
+
+    public void ToggleGrid() => GridShown = !GridShown;
 
     public void Clear()
     {
@@ -276,7 +282,9 @@ public sealed class CircuitGrid
         {
             Title = "Circuit",
             Subtitle = "Two wires, left to right",
-            Explanation = "Each column is a pair of spheres, left to right. The bars under the grid match that column.",
+            Explanation = GridShown
+                ? "Each column is a pair of spheres, left to right. Enter hides the circuit grid."
+                : "Each column is a pair of spheres, left to right. Enter shows the circuit grid.",
             CircuitColumns = ColumnViews(),
             Eli5 =
                 "The grid stays on screen. Each row is a wire and time moves left to right. Beside every column is the state after that column: a small Bloch disk for each wire, and four bars for the pair chances 00, 01, 10, and 11. Drag H, X, or CX from the palette onto a cell. A click still cycles empty, H, and X. Two clicks in one column still place CNOT, control then target. Clear empties the grid.",

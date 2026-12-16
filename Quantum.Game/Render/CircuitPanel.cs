@@ -34,12 +34,20 @@ internal sealed class CircuitPanel
 
     public bool Open => _grid.Open;
 
+    public bool GridShown => _grid.GridShown;
+
     public bool WantsMouse { get; private set; }
 
     public void Update(Vector2 uiMouse)
     {
         _uiMouse = uiMouse;
         WantsMouse = false;
+        if (!_grid.GridShown)
+        {
+            _drag = DragKind.None;
+            return;
+        }
+
         Layout(UiFrame.Measure(CircuitGrid.Wires));
 
         bool pressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
@@ -112,6 +120,11 @@ internal sealed class CircuitPanel
 
     public void Draw()
     {
+        if (!_grid.GridShown)
+        {
+            return;
+        }
+
         UiFrame.Metrics frame = UiFrame.Measure(CircuitGrid.Wires);
         Layout(frame);
         CircuitGrid.ColumnReadout[] readouts = _grid.Readouts();

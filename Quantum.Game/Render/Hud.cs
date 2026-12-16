@@ -22,7 +22,7 @@ internal static class Hud
         float scaleToastSeconds,
         IReadOnlyList<StateVisualizer.KetAnchor> ketAnchors)
     {
-        UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count);
+        UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count, circuit.Open);
         int width = frame.Width;
         int height = frame.Height;
 
@@ -103,6 +103,10 @@ internal static class Hud
         if (circuit.Open)
         {
             circuit.Draw();
+            if (!circuit.GridShown)
+            {
+                DrawGridHint(frame);
+            }
         }
         else
         {
@@ -125,6 +129,17 @@ internal static class Hud
         {
             DrawMouseMarker(uiMouse, hover is not null);
         }
+    }
+
+    private static void DrawGridHint(UiFrame.Metrics frame)
+    {
+        const string hint = "Enter shows the circuit grid";
+        int size = frame.BodySize;
+        int tw = UiType.Width(hint, size, UiFace.Regular);
+        int x = frame.Margin;
+        int y = (int)frame.Tweak.Y + 8;
+        Raylib.DrawRectangle(x, y, tw + 20, size + 12, new Color(18, 22, 32, 220));
+        UiType.Draw(hint, x + 10, y + 6, size, Palette.Title, UiFace.Regular);
     }
 
     private static void DrawRecipe(SceneState scene, UiFrame.Metrics frame, int y)

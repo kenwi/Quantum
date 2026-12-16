@@ -49,6 +49,7 @@ internal sealed class ScrollPopup
         "  S gate button   Quarter turn around Z (keyboard S saves a screenshot)\n" +
         "  Red button   Red-axis question on both wires of an entangled pair\n" +
         "  Circuit button   Two-wire grid. Drag H, X, or CX. Each column shows the state so far\n" +
+        "  Enter   Hide or show the circuit grid. A focused text field keeps the key\n" +
         "\n" +
         "UI and camera\n" +
         "  F / HUD chip   Hide or show 2D HUD + hover tips (clean 3D)\n" +
