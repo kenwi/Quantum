@@ -21,6 +21,10 @@ public sealed class StateVisualizer
     private float _hoverTime;
     private bool _hoverHidden;
     private bool _autoOrbit = true;
+    private bool _flying;
+    private Vector3 _flyPos;
+    private float _flyYaw;
+    private float _flyPitch;
     private Camera3D _camera;
     private HoverTarget? _hover;
     private readonly List<(Vector3 World, string Badge)> _badgeLabels = [];
@@ -38,84 +42,40 @@ public sealed class StateVisualizer
 
     public HoverTarget? Hover => _hover;
 
+    public bool Flying => _flying;
+
+    public string CameraModeName => _flying ? "Flying" : "Orbit";
+
     public void Update(float deltaTime, SceneState scene)
     {
-        int qubitCount = scene.Qubits.Count;
         int circuitColumns = scene.CircuitColumnCount;
-
-        // Keep the view steady while reading a tooltip.
-        if (_autoOrbit && _hover is null)
+        Vector3 focus = new(0f, 1.1f, 0f);
+        bool shift = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
+        if (Raylib.IsKeyPressed(KeyboardKey.Tab) &&
+            !shift &&
+            !TextField.Focused &&
+            scene.ShowHud &&
+            !scene.ShowHelp &&
+            !scene.ShowEli5)
         {
-            if (circuitColumns > 0)
+            if (_flying)
             {
-                // Hold the usual three-quarter angle so both wires stay visible in depth.
-                float yawDelta = 38f - _orbitYaw;
-                _orbitYaw += yawDelta * (1f - MathF.Exp(-3f * deltaTime));
+                LeaveFlying(focus, RestDistance(scene));
             }
             else
             {
-                _orbitYaw += deltaTime * 12f;
-                if (_orbitYaw >= 360f)
-                {
-                    _orbitYaw -= 360f;
-                }
+                EnterFlying(focus);
             }
         }
 
-        // Extra distance when a second sphere would otherwise crop the arrow and the column.
-        // The circuit grid is wider, so the same orbit sits farther back.
-        float targetDistance = circuitColumns > 0
-            ? 26f + Math.Max(0, circuitColumns - 1) * 2.4f + Math.Max(0, scene.CircuitWireCount - 2) * 1.4f
-            : 10.2f + Math.Max(0, qubitCount - 1) * 3.4f;
-        targetDistance += _distanceNudge;
-        _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
-
-        if (Raylib.IsKeyDown(KeyboardKey.Left))
+        if (_flying)
         {
-            _autoOrbit = false;
-            _orbitYaw -= deltaTime * 60f;
+            Fly(deltaTime);
         }
-
-        if (Raylib.IsKeyDown(KeyboardKey.Right))
+        else
         {
-            _autoOrbit = false;
-            _orbitYaw += deltaTime * 60f;
+            UpdateOrbit(deltaTime, scene, focus, circuitColumns, shift);
         }
-
-        bool shift = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
-        bool up = Raylib.IsKeyDown(KeyboardKey.Up);
-        bool down = Raylib.IsKeyDown(KeyboardKey.Down);
-        if (shift && (up || down))
-        {
-            float step = deltaTime * 14f;
-            _distanceNudge = Math.Clamp(_distanceNudge + (down ? step : -step), -18f, 48f);
-        }
-        else if (up)
-        {
-            _autoOrbit = false;
-            _orbitPitch = Math.Clamp(_orbitPitch - deltaTime * 40f, 8f, 80f);
-        }
-        else if (down)
-        {
-            _autoOrbit = false;
-            _orbitPitch = Math.Clamp(_orbitPitch + deltaTime * 40f, 8f, 80f);
-        }
-
-        if (Raylib.IsKeyPressed(KeyboardKey.O))
-        {
-            _autoOrbit = !_autoOrbit;
-        }
-
-        Vector3 focus = new(0f, 1.1f, 0f);
-        Vector3 cameraPos = OrbitPosition(focus, _orbitDistance, _orbitYaw, _orbitPitch);
-        _camera = new Camera3D
-        {
-            Position = cameraPos,
-            Target = focus,
-            Up = Vector3.UnitY,
-            FovY = 42f,
-            Projection = CameraProjection.Perspective,
-        };
 
         List<HoverTarget> targets = scene.CircuitColumnCount > 0
             ? CircuitTargets(scene)
@@ -158,6 +118,179 @@ public sealed class StateVisualizer
                 "/tmp/quantum-hover-at.txt",
                 $"{screen.X.ToString(System.Globalization.CultureInfo.InvariantCulture)} {screen.Y.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         }
+    }
+
+    private void UpdateOrbit(float deltaTime, SceneState scene, Vector3 focus, int circuitColumns, bool shift)
+    {
+        // Keep the view steady while reading a tooltip.
+        if (_autoOrbit && _hover is null)
+        {
+            if (circuitColumns > 0)
+            {
+                // Hold the usual three-quarter angle so both wires stay visible in depth.
+                float yawDelta = 38f - _orbitYaw;
+                _orbitYaw += yawDelta * (1f - MathF.Exp(-3f * deltaTime));
+            }
+            else
+            {
+                _orbitYaw += deltaTime * 12f;
+                if (_orbitYaw >= 360f)
+                {
+                    _orbitYaw -= 360f;
+                }
+            }
+        }
+
+        // Extra distance when a second sphere would otherwise crop the arrow and the column.
+        // The circuit grid is wider, so the same orbit sits farther back.
+        float targetDistance = RestDistance(scene) + _distanceNudge;
+        _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
+
+        if (Raylib.IsKeyDown(KeyboardKey.Left))
+        {
+            _autoOrbit = false;
+            _orbitYaw -= deltaTime * 60f;
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.Right))
+        {
+            _autoOrbit = false;
+            _orbitYaw += deltaTime * 60f;
+        }
+
+        bool up = Raylib.IsKeyDown(KeyboardKey.Up);
+        bool down = Raylib.IsKeyDown(KeyboardKey.Down);
+        if (shift && (up || down))
+        {
+            float step = deltaTime * 14f;
+            _distanceNudge = Math.Clamp(_distanceNudge + (down ? step : -step), -18f, 48f);
+        }
+        else if (up)
+        {
+            _autoOrbit = false;
+            _orbitPitch = Math.Clamp(_orbitPitch - deltaTime * 40f, 8f, 80f);
+        }
+        else if (down)
+        {
+            _autoOrbit = false;
+            _orbitPitch = Math.Clamp(_orbitPitch + deltaTime * 40f, 8f, 80f);
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.O))
+        {
+            _autoOrbit = !_autoOrbit;
+        }
+
+        _camera = new Camera3D
+        {
+            Position = OrbitPosition(focus, _orbitDistance, _orbitYaw, _orbitPitch),
+            Target = focus,
+            Up = Vector3.UnitY,
+            FovY = 42f,
+            Projection = CameraProjection.Perspective,
+        };
+    }
+
+    private void EnterFlying(Vector3 focus)
+    {
+        _flyPos = OrbitPosition(focus, _orbitDistance, _orbitYaw, _orbitPitch);
+        _flyYaw = _orbitYaw;
+        _flyPitch = _orbitPitch;
+        _flying = true;
+        _autoOrbit = false;
+        AimFlying();
+    }
+
+    private void LeaveFlying(Vector3 focus, float restDistance)
+    {
+        Vector3 offset = _flyPos - focus;
+        float distance = MathF.Max(2f, offset.Length());
+        _orbitYaw = _flyYaw;
+        _orbitPitch = Math.Clamp(_flyPitch, 8f, 80f);
+        _orbitDistance = distance;
+        _distanceNudge = Math.Clamp(distance - restDistance, -18f, 48f);
+        _flying = false;
+        _autoOrbit = false;
+    }
+
+    private void Fly(float deltaTime)
+    {
+        if (Raylib.IsKeyDown(KeyboardKey.Left))
+        {
+            _flyYaw -= deltaTime * 60f;
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.Right))
+        {
+            _flyYaw += deltaTime * 60f;
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.Up))
+        {
+            _flyPitch = Math.Clamp(_flyPitch - deltaTime * 40f, -85f, 85f);
+        }
+        else if (Raylib.IsKeyDown(KeyboardKey.Down))
+        {
+            _flyPitch = Math.Clamp(_flyPitch + deltaTime * 40f, -85f, 85f);
+        }
+
+        float yaw = _flyYaw * MathF.PI / 180f;
+        float pitch = _flyPitch * MathF.PI / 180f;
+        float cosPitch = MathF.Cos(pitch);
+        Vector3 look = -new Vector3(cosPitch * MathF.Sin(yaw), MathF.Sin(pitch), cosPitch * MathF.Cos(yaw));
+        Vector3 right = new(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
+        Vector3 move = Vector3.Zero;
+        if (Raylib.IsKeyDown(KeyboardKey.W))
+        {
+            move += look;
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.S))
+        {
+            move -= look;
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.D))
+        {
+            move += right;
+        }
+
+        if (Raylib.IsKeyDown(KeyboardKey.A))
+        {
+            move -= right;
+        }
+
+        if (move.LengthSquared() > 0.0001f)
+        {
+            bool shift = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
+            _flyPos += Vector3.Normalize(move) * deltaTime * (shift ? 28f : 12f);
+        }
+
+        AimFlying();
+    }
+
+    private void AimFlying()
+    {
+        float yaw = _flyYaw * MathF.PI / 180f;
+        float pitch = _flyPitch * MathF.PI / 180f;
+        float cosPitch = MathF.Cos(pitch);
+        Vector3 look = -new Vector3(cosPitch * MathF.Sin(yaw), MathF.Sin(pitch), cosPitch * MathF.Cos(yaw));
+        _camera = new Camera3D
+        {
+            Position = _flyPos,
+            Target = _flyPos + look,
+            Up = Vector3.UnitY,
+            FovY = 42f,
+            Projection = CameraProjection.Perspective,
+        };
+    }
+
+    private static float RestDistance(SceneState scene)
+    {
+        int circuitColumns = scene.CircuitColumnCount;
+        return circuitColumns > 0
+            ? 26f + Math.Max(0, circuitColumns - 1) * 2.4f + Math.Max(0, scene.CircuitWireCount - 2) * 1.4f
+            : 10.2f + Math.Max(0, scene.Qubits.Count - 1) * 3.4f;
     }
 
     private HoverTarget? HoldCircuitTip(HoverTarget? picked, float deltaTime)

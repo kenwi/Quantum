@@ -215,7 +215,7 @@ public sealed class QuantumGame : GameBase
             HandleUiZoomKeys();
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.S))
+        if (Raylib.IsKeyPressed(KeyboardKey.S) && !_visualizer.Flying)
         {
             CaptureScreenshot(DefaultScreenshotPath());
         }
@@ -272,7 +272,8 @@ public sealed class QuantumGame : GameBase
                 _popup,
                 _ui.Zoom,
                 _uiScaleToast,
-                _visualizer.KetAnchors);
+                _visualizer.KetAnchors,
+                _visualizer.CameraModeName);
             _ui.EndAndBlit();
         }
         else
@@ -391,10 +392,10 @@ public sealed class QuantumGame : GameBase
 
     private void HandleEditKeys()
     {
-        if (Raylib.IsKeyPressed(KeyboardKey.Tab))
+        if (Raylib.IsKeyPressed(KeyboardKey.Tab) &&
+            (Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)))
         {
-            bool back = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
-            _tour.CycleQubit(back ? -1 : 1);
+            _tour.CycleQubit(1);
         }
 
         const double thetaStep = 0.06;
@@ -410,12 +411,12 @@ public sealed class QuantumGame : GameBase
             _tour.NudgeTheta(thetaStep * Raylib.GetFrameTime() * 60.0);
         }
 
-        if (Raylib.IsKeyDown(KeyboardKey.A))
+        if (!_visualizer.Flying && Raylib.IsKeyDown(KeyboardKey.A))
         {
             _tour.NudgePhi(-phiStep * Raylib.GetFrameTime() * 60.0);
         }
 
-        if (Raylib.IsKeyDown(KeyboardKey.D))
+        if (!_visualizer.Flying && Raylib.IsKeyDown(KeyboardKey.D))
         {
             _tour.NudgePhi(phiStep * Raylib.GetFrameTime() * 60.0);
         }

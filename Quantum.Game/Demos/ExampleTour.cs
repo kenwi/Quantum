@@ -873,7 +873,7 @@ public sealed class ExampleTour
                 Subtitle = "The fair mix and the collapsed result",
                 Explanation = "Left is the mix. Right is one frozen draw: sure 1. Press M on the left to collapse it.",
                 Eli5 =
-                    "Both pictures are here so you can see the change. Left, labeled before: the arrow is on the equator and the columns are equal. That mix is still live. Right, labeled after: one finished draw. The arrow is down and only the pink column remains. This saved draw is always 1, so Reload will not show a 0. Tab to the left wire and press M to collapse that mix yourself. The arrow goes straight up or straight down, and it will not always be 1. The right wire stays the saved example.",
+                    "Both pictures are here so you can see the change. Left, labeled before: the arrow is on the equator and the columns are equal. That mix is still live. Right, labeled after: one finished draw. The arrow is down and only the pink column remains. This saved draw is always 1, so Reload will not show a 0. Shift+Tab to the left wire and press M to collapse that mix yourself. The arrow goes straight up or straight down, and it will not always be 1. The right wire stays the saved example.",
                 HoldSeconds = 16f,
                 OnEnter = () =>
                 {
@@ -903,7 +903,7 @@ public sealed class ExampleTour
                 Subtitle = "Same columns, opposite arrows",
                 Explanation = "P(+) is 1 on the left and 0 on the right. P(0) is one half on both.",
                 Eli5 =
-                    "Both arrows are fair mixes. The blue and pink columns match, and P0 is one half on both, so M is fifty-fifty either way. Look at P(+) on the panel. It is 1 for the arrow on the red cap and 0 for the arrow on the opposite side. That is the measurement phase does change. Tab picks a wire. Drag phi and that arrow walks around the equator. The other arrow stays put. The columns stay equal the whole way.",
+                    "Both arrows are fair mixes. The blue and pink columns match, and P0 is one half on both, so M is fifty-fifty either way. Look at P(+) on the panel. It is 1 for the arrow on the red cap and 0 for the arrow on the opposite side. That is the measurement phase does change. Shift+Tab picks a wire. Drag phi and that arrow walks around the equator. The other arrow stays put. The columns stay equal the whole way.",
                 HoldSeconds = 16f,
                 OnEnter = () => SetLive(("|+>", Qubit.Plus, null), ("|->", Qubit.Minus, null)),
             },

@@ -20,7 +20,8 @@ internal static class Hud
         ScrollPopup popup,
         float uiZoom,
         float scaleToastSeconds,
-        IReadOnlyList<StateVisualizer.KetAnchor> ketAnchors)
+        IReadOnlyList<StateVisualizer.KetAnchor> ketAnchors,
+        string cameraMode)
     {
         UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count, circuit.Open);
         int width = frame.Width;
@@ -67,7 +68,8 @@ internal static class Hud
             int subY = titleY + frame.TitleSize + 4;
             string mode = scene.Paused ? "PAUSED" : "AUTO";
             int modeW = UiType.Width(mode, frame.SubSize) + 8;
-            int subMax = width - frame.Margin * 2 - modeW - 8;
+            int camW = UiType.Width(cameraMode, frame.SubSize) + 8;
+            int subMax = width - frame.Margin * 2 - modeW - camW - 16;
             UiType.Draw(
                 UiFrame.Fit(scene.Subtitle, frame.SubSize, subMax, UiFace.Regular),
                 frame.Margin,
@@ -76,6 +78,7 @@ internal static class Hud
                 Palette.Accent,
                 UiFace.Regular);
             UiType.Draw(mode, width - frame.Margin - modeW + 8, subY, frame.SubSize, scene.Paused ? Palette.State : Palette.Accent);
+            UiType.Draw(cameraMode, width - frame.Margin - modeW - camW - 8, subY, frame.SubSize, Palette.Title);
             DrawRecipe(scene, frame, subY + frame.SubSize + 8);
 
             string footer = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? scene.Explanation : scene.OutcomeNote;
@@ -103,6 +106,10 @@ internal static class Hud
                     frame.HotkeySize,
                     Palette.Dim);
             }
+        }
+        else
+        {
+            UiType.Draw(cameraMode, frame.Margin, frame.Margin, frame.SubSize, Palette.Title);
         }
 
         DrawQubitLegend(scene, frame);

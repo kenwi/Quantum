@@ -26,6 +26,18 @@ internal sealed class CircuitPanel
 
     private readonly CircuitGrid _grid;
     private readonly bool _forceTip;
+    private readonly List<AmpDraw> _ampDraws = [];
+
+    private sealed class AmpDraw
+    {
+        public int Wire;
+        public int Column;
+        public Complex[] Values = [];
+        public int Columns;
+        public int Rows;
+        public Rectangle[,] Cells = new Rectangle[0, 0];
+        public int AxisSize;
+    }
     private Rectangle _band;
     private Rectangle _btnCircuit;
     private Rectangle _btnClear;
@@ -263,23 +275,9 @@ internal sealed class CircuitPanel
             }
         }
 
-        for (int wire = 0; wire < _grid.WireCount; wire++)
+        foreach (AmpDraw block in _ampDraws)
         {
-            for (int column = 0; column < _grid.ColumnCount; column++)
-            {
-                if (_grid.Cell(wire, column) != CircuitGrid.Op.Amps)
-                {
-                    continue;
-                }
-
-                Complex[]? amplitudes = _grid.AmplitudesAt(wire, column);
-                if (amplitudes is not { Length: > 0 })
-                {
-                    continue;
-                }
-
-                DrawAmplitudeMatrix(AmpRect(wire, column), amplitudes);
-            }
+            DrawAmplitudeMatrix(block);
         }
 
         if (_drag != DragKind.None)
@@ -542,16 +540,152 @@ internal sealed class CircuitPanel
                 (availableW - colGap * (_grid.ColumnCount - 1)) / _grid.ColumnCount,
                 (availableH - rowGap * (_grid.WireCount - 1)) / _grid.WireCount));
         int originX = x + labelW + stateW + 8;
+        int strideX = cell + colGap;
+        int strideY = cell + rowGap;
+        var colX = new float[_grid.ColumnCount];
+        for (int column = 0; column < _grid.ColumnCount; column++)
+        {
+            colX[column] = originX + column * strideX;
+        }
+
+        const int axisSize = 13;
+        _ampDraws.Clear();
+        for (int wire = 0; wire < _grid.WireCount; wire++)
+        {
+            for (int column = 0; column < _grid.ColumnCount; column++)
+            {
+                if (_grid.Cell(wire, column) != CircuitGrid.Op.Amps ||
+                    _grid.AmplitudesAt(wire, column) is not { Length: > 0 } amplitudes)
+                {
+                    continue;
+                }
+
+                (int columns, int rows) = CircuitGrid.MatrixShape(amplitudes.Length);
+                int rowBits = rows <= 1 ? 0 : (int)Math.Log2(rows);
+                int side = 0;
+                if (rows > 1)
+                {
+                    for (int row = 0; row < rows; row++)
+                    {
+                        side = Math.Max(side, UiType.Width(CircuitGrid.AxisLabel(row, rowBits), axisSize, UiFace.Regular) + 10);
+                    }
+                }
+
+                int next = column + columns;
+                if (side > 0 && next < _grid.ColumnCount)
+                {
+                    float matrixRight = colX[column] + columns * cell + (columns - 1) * colGap;
+                    float need = matrixRight + side + colGap;
+                    if (colX[next] < need)
+                    {
+                        float delta = need - colX[next];
+                        for (int shiftColumn = next; shiftColumn < _grid.ColumnCount; shiftColumn++)
+                        {
+                            colX[shiftColumn] += delta;
+                        }
+                    }
+                }
+
+                var block = new AmpDraw
+                {
+                    Wire = wire,
+                    Column = column,
+                    Values = amplitudes,
+                    Columns = columns,
+                    Rows = rows,
+                    Cells = new Rectangle[rows, columns],
+                    AxisSize = axisSize,
+                };
+                _ampDraws.Add(block);
+            }
+        }
 
         for (int wire = 0; wire < _grid.WireCount; wire++)
         {
-            int cellY = gridTop + wire * (cell + rowGap);
+            int cellY = gridTop + wire * strideY;
             _starts[wire] = new Rectangle(x + labelW, cellY, stateW, cell);
             for (int column = 0; column < _grid.ColumnCount; column++)
             {
-                int colX = originX + column * (cell + colGap);
-                _cells[wire, column] = new Rectangle(colX, cellY, cell, cell);
+                _cells[wire, column] = new Rectangle(colX[column], cellY, cell, cell);
             }
+        }
+
+        float contentBottom = gridTop + _grid.WireCount * strideY - rowGap;
+        foreach (AmpDraw block in _ampDraws)
+        {
+            float x0 = colX[block.Column];
+            float y0 = gridTop + block.Wire * strideY;
+            for (int row = 0; row < block.Rows; row++)
+            {
+                for (int column = 0; column < block.Columns; column++)
+                {
+                    block.Cells[row, column] = new Rectangle(x0 + column * strideX, y0 + row * strideY, cell, cell);
+                }
+            }
+
+            if (block.Columns > 1)
+            {
+                Rectangle lowest = block.Cells[block.Rows - 1, 0];
+                contentBottom = Math.Max(contentBottom, lowest.Y + lowest.Height + 4 + block.AxisSize);
+            }
+        }
+
+        int limit = (int)_band.Y + (int)_band.Height - 10;
+        int overflow = (int)Math.Ceiling(contentBottom - limit);
+        if (overflow > 0)
+        {
+            float shift = Math.Min(overflow, Math.Max(0, _band.Y - 8));
+            if (shift > 0)
+            {
+                GrowPanelUp(shift);
+            }
+        }
+    }
+
+    private void GrowPanelUp(float shift)
+    {
+        _band.Y -= shift;
+        _band.Height += shift;
+        Nudge(ref _btnCircuit);
+        Nudge(ref _btnClear);
+        Nudge(ref _palH);
+        Nudge(ref _palX);
+        Nudge(ref _palCx);
+        Nudge(ref _palSphere);
+        Nudge(ref _palLive);
+        Nudge(ref _palOn);
+        Nudge(ref _palAmps);
+        Nudge(ref _btnRow);
+        Nudge(ref _btnRowRemove);
+        Nudge(ref _btnCol);
+        Nudge(ref _btnColRemove);
+        for (int wire = 0; wire < _starts.Length; wire++)
+        {
+            Nudge(ref _starts[wire]);
+        }
+
+        for (int wire = 0; wire < _cells.GetLength(0); wire++)
+        {
+            for (int column = 0; column < _cells.GetLength(1); column++)
+            {
+                Nudge(ref _cells[wire, column]);
+            }
+        }
+
+        foreach (AmpDraw block in _ampDraws)
+        {
+            for (int row = 0; row < block.Rows; row++)
+            {
+                for (int column = 0; column < block.Columns; column++)
+                {
+                    Nudge(ref block.Cells[row, column]);
+                }
+            }
+        }
+
+        void Nudge(ref Rectangle rect)
+        {
+            rect.Y -= shift;
         }
     }
 
@@ -568,22 +702,18 @@ internal sealed class CircuitPanel
 
     private bool AmpCover(int wire, int column, out int originWire, out int originColumn)
     {
-        (int spanColumns, int spanRows) = CircuitGrid.AmpSpan(_grid.WireCount);
-        for (originWire = 0; originWire < _grid.WireCount; originWire++)
+        foreach (AmpDraw block in _ampDraws)
         {
-            for (originColumn = 0; originColumn < _grid.ColumnCount; originColumn++)
+            if (wire >= block.Wire &&
+                wire < block.Wire + block.Rows &&
+                column >= block.Column &&
+                column < block.Column + block.Columns &&
+                wire < _grid.WireCount &&
+                column < _grid.ColumnCount)
             {
-                if (_grid.Cell(originWire, originColumn) != CircuitGrid.Op.Amps)
-                {
-                    continue;
-                }
-
-                int lastWire = Math.Min(_grid.WireCount, originWire + spanRows) - 1;
-                int lastColumn = Math.Min(_grid.ColumnCount, originColumn + spanColumns) - 1;
-                if (wire >= originWire && wire <= lastWire && column >= originColumn && column <= lastColumn)
-                {
-                    return true;
-                }
+                originWire = block.Wire;
+                originColumn = block.Column;
+                return true;
             }
         }
 
@@ -594,12 +724,17 @@ internal sealed class CircuitPanel
 
     private Rectangle AmpRect(int wire, int column)
     {
-        (int spanColumns, int spanRows) = CircuitGrid.AmpSpan(_grid.WireCount);
-        int lastWire = Math.Min(_grid.WireCount, wire + spanRows) - 1;
-        int lastColumn = Math.Min(_grid.ColumnCount, column + spanColumns) - 1;
-        Rectangle origin = _cells[wire, column];
-        Rectangle far = _cells[lastWire, lastColumn];
-        return new Rectangle(origin.X, origin.Y, far.X + far.Width - origin.X, far.Y + far.Height - origin.Y);
+        foreach (AmpDraw block in _ampDraws)
+        {
+            if (block.Wire == wire && block.Column == column && block.Rows > 0 && block.Columns > 0)
+            {
+                Rectangle origin = block.Cells[0, 0];
+                Rectangle far = block.Cells[block.Rows - 1, block.Columns - 1];
+                return new Rectangle(origin.X, origin.Y, far.X + far.Width - origin.X, far.Y + far.Height - origin.Y);
+            }
+        }
+
+        return _cells[wire, column];
     }
 
     private bool HitCell(Vector2 point, out int wire, out int column)
@@ -696,84 +831,75 @@ internal sealed class CircuitPanel
             new Color(16, 24, 20, 255));
     }
 
-    private static void DrawAmplitudeMatrix(Rectangle rect, Complex[] amplitudes)
+    private static void DrawAmplitudeMatrix(AmpDraw block)
     {
-        (int columns, int rows) = CircuitGrid.MatrixShape(amplitudes.Length);
-        int colBits = columns <= 1 ? 0 : (int)Math.Log2(columns);
-        int rowBits = rows <= 1 ? 0 : (int)Math.Log2(rows);
-        int pad = 6;
-        int side = rows > 1 ? 36 : 0;
-        int foot = columns > 1 ? 22 : 0;
-        float roomW = Math.Max(8f, rect.Width - pad * 2 - side);
-        float roomH = Math.Max(8f, rect.Height - pad * 2 - foot);
-        float cell = Math.Min(roomW / columns, roomH / rows);
-        float originX = rect.X + pad;
-        float originY = rect.Y + pad;
-        var paper = new Color(232, 244, 252, 255);
+        int colBits = block.Columns <= 1 ? 0 : (int)Math.Log2(block.Columns);
+        int rowBits = block.Rows <= 1 ? 0 : (int)Math.Log2(block.Rows);
+        var fill = new Color(22, 26, 36, 255);
         var wash = new Color(36, 110, 200, 255);
         var disk = new Color(120, 214, 240, 255);
-        Raylib.DrawRectangle((int)originX, (int)originY, (int)(cell * columns), (int)(cell * rows), paper);
-        for (int row = 0; row < rows; row++)
+        for (int row = 0; row < block.Rows; row++)
         {
-            for (int column = 0; column < columns; column++)
+            for (int column = 0; column < block.Columns; column++)
             {
-                int index = CircuitGrid.MatrixIndex(row, column, columns, colBits + rowBits);
-                Complex value = index < amplitudes.Length ? amplitudes[index] : Complex.Zero;
-                float x = originX + column * cell;
-                float y = originY + row * cell;
+                Rectangle rect = block.Cells[row, column];
+                int index = CircuitGrid.MatrixIndex(row, column, block.Columns, colBits + rowBits);
+                Complex value = index < block.Values.Length ? block.Values[index] : Complex.Zero;
+                Raylib.DrawRectangleRec(rect, fill);
                 double p = value.MagnitudeSquared;
-                int fillH = (int)Math.Round(cell * p);
+                int fillH = (int)Math.Round(rect.Height * p);
                 if (fillH > 0)
                 {
-                    Raylib.DrawRectangle((int)x, (int)(y + cell - fillH), (int)Math.Ceiling(cell), fillH, wash);
+                    Raylib.DrawRectangle((int)rect.X, (int)(rect.Y + rect.Height - fillH), (int)rect.Width, fillH, wash);
                 }
 
                 float mag = (float)value.Magnitude;
-                float radius = mag * cell * 0.46f;
-                int cx = (int)(x + cell * 0.5f);
-                int cy = (int)(y + cell * 0.5f);
+                float radius = mag * Math.Min(rect.Width, rect.Height) * 0.46f;
+                int cx = (int)(rect.X + rect.Width * 0.5f);
+                int cy = (int)(rect.Y + rect.Height * 0.5f);
                 if (radius > 1.5f)
                 {
                     Raylib.DrawCircle(cx, cy, radius, disk);
                     Raylib.DrawCircleLines(cx, cy, radius, new Color(20, 40, 60, 255));
-                    float reach = Math.Max(radius, cell * 0.2f);
+                    float reach = Math.Max(radius, rect.Height * 0.2f);
                     Raylib.DrawLine(
                         cx,
                         cy,
                         cx + (int)(value.Real / Math.Max(mag, 1e-6f) * reach),
                         cy - (int)(value.Imaginary / Math.Max(mag, 1e-6f) * reach),
-                        new Color(20, 24, 32, 255));
+                        new Color(236, 240, 248, 255));
                 }
 
-                Raylib.DrawRectangleLines((int)x, (int)y, (int)Math.Ceiling(cell), (int)Math.Ceiling(cell), new Color(170, 186, 198, 255));
+                Raylib.DrawRectangleLinesEx(rect, 1, Palette.Grid);
             }
         }
 
-        int labelSize = 13;
-        if (columns > 1)
+        if (block.Columns > 1)
         {
-            for (int column = 0; column < columns; column++)
+            for (int column = 0; column < block.Columns; column++)
             {
+                Rectangle rect = block.Cells[block.Rows - 1, column];
                 DrawAxisMark(
                     CircuitGrid.AxisLabel(column, colBits),
-                    (int)(originX + column * cell),
-                    (int)(originY + cell * rows + 2),
-                    (int)cell,
-                    labelSize,
+                    (int)rect.X,
+                    (int)(rect.Y + rect.Height + 4),
+                    (int)rect.Width,
+                    block.AxisSize,
                     centered: true);
             }
         }
 
-        if (rows > 1)
+        if (block.Rows > 1)
         {
-            for (int row = 0; row < rows; row++)
+            for (int row = 0; row < block.Rows; row++)
             {
+                Rectangle rect = block.Cells[row, block.Columns - 1];
                 DrawAxisMark(
                     CircuitGrid.AxisLabel(row, rowBits),
-                    (int)(originX + cell * columns + 4),
-                    (int)(originY + row * cell + (cell - labelSize) * 0.5f),
-                    side - 6,
-                    labelSize,
+                    (int)(rect.X + rect.Width + 8),
+                    (int)(rect.Y + (rect.Height - block.AxisSize) * 0.5f),
+                    80,
+                    block.AxisSize,
                     centered: false);
             }
         }
