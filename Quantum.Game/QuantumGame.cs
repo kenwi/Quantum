@@ -116,12 +116,20 @@ public sealed class QuantumGame : GameBase
 
     public override void Update(float deltaTime)
     {
+        // The web canvas already maps CSS pointer pixels into the framebuffer.
+        // An extra scale on top of that shifts hit-testing away from the pointer.
+        if (Context.IsBrowser)
+        {
+            Raylib.SetMouseScale(1f, 1f);
+            Raylib.SetMouseOffset(0, 0);
+        }
+
         Vector2 uiMouse = _ui.ScreenToUi(Raylib.GetMousePosition());
         SceneState early = _tour.BuildScene();
         _popup.Update(_tour, early, uiMouse);
         if (early.ShowHud && !_popup.WantsMouse && !early.ShowEli5 && !early.ShowHelp)
         {
-            _controls.Update(_tour, uiMouse);
+            _controls.Update(_tour, uiMouse, deltaTime);
         }
 
         if (Raylib.IsKeyPressed(KeyboardKey.Escape))
@@ -177,6 +185,12 @@ public sealed class QuantumGame : GameBase
 
     public override void Draw()
     {
+        if (Context.IsBrowser)
+        {
+            Raylib.SetMouseScale(1f, 1f);
+            Raylib.SetMouseOffset(0, 0);
+        }
+
         SceneState scene = _tour.BuildScene();
         Vector2 uiMouse = _ui.ScreenToUi(Raylib.GetMousePosition());
 

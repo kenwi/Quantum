@@ -36,10 +36,16 @@ internal sealed class ControlPanel
     private Rectangle _btnNext;
     private Rectangle _btnPause;
     private Vector2 _uiMouse;
+    private const float TipDelay = 0.5f;
+    private string? _hoverKey;
+    private float _hoverTime;
+    private bool _tipHidden;
+    private string? _tip;
+    private Rectangle _tipAnchor;
 
     public bool WantsMouse { get; private set; }
 
-    public void Update(ExampleTour tour, Vector2 uiMouse)
+    public void Update(ExampleTour tour, Vector2 uiMouse, float deltaTime)
     {
         _uiMouse = uiMouse;
         WantsMouse = false;
@@ -47,6 +53,7 @@ internal sealed class ControlPanel
 
         bool down = Raylib.IsMouseButtonDown(MouseButton.Left);
         bool pressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
+        TrackTip(tour, uiMouse, deltaTime, pressed);
         bool released = Raylib.IsMouseButtonReleased(MouseButton.Left);
 
         if (released)
@@ -258,6 +265,126 @@ internal sealed class ControlPanel
         DrawButton(_btnPhase, "Phase");
         DrawButton(_btnCnot, "CX");
         DrawButton(_btnReload, "Reload");
+        DrawTip(frame);
+    }
+
+    private void TrackTip(ExampleTour tour, Vector2 uiMouse, float deltaTime, bool pressed)
+    {
+        (string Key, Rectangle Rect, string Text)? hit = HoveredButton(tour, uiMouse);
+        if (hit is null)
+        {
+            _hoverKey = null;
+            _hoverTime = 0f;
+            _tip = null;
+            _tipHidden = false;
+            return;
+        }
+
+        if (hit.Value.Key != _hoverKey)
+        {
+            _hoverKey = hit.Value.Key;
+            _hoverTime = 0f;
+            _tip = null;
+            _tipHidden = false;
+        }
+
+        _tipAnchor = hit.Value.Rect;
+        if (pressed)
+        {
+            _tip = null;
+            _tipHidden = true;
+            return;
+        }
+
+        if (_tipHidden)
+        {
+            return;
+        }
+
+        _hoverTime += deltaTime;
+        if (_hoverTime >= TipDelay)
+        {
+            _tip = hit.Value.Text;
+        }
+    }
+
+    private (string Key, Rectangle Rect, string Text)? HoveredButton(ExampleTour tour, Vector2 uiMouse)
+    {
+        (string Key, Rectangle Rect, string Text)[] buttons =
+        [
+            ("prev", _btnPrev, "Previous lesson. The tour stays paused."),
+            ("pause", _btnPause, tour.Paused
+                ? "Resume auto-advance."
+                : "Pause auto-advance. The scene stays until you step."),
+            ("next", _btnNext, "Next lesson. The tour stays paused."),
+            ("x", _btnX, "Pauli-X. Sure 0 and sure 1 trade places. An arrow on the red cap stays."),
+            ("y", _btnY, "Pauli-Y. Sure 0 ends at sure 1. The ring turns. The arrow does not go green."),
+            ("z", _btnZ, "Pauli-Z. The arrow flips to the other side. Column heights stay."),
+            ("h", _btnH, "Hadamard on the selected wire. The H key opens Help, not this gate."),
+            ("m", _btnM, "Measure the selected wire. A mix becomes sure 0 or sure 1."),
+            ("shots", _btnShots, "Count many draws of this state. The arrow does not collapse."),
+            ("phase", _btnPhase, "Turn both rings by the same amount. The arrow stays put."),
+            ("cx", _btnCnot, "CNOT. The selected wire is the control and flips the other when it is 1."),
+            ("reload", _btnReload, "Restore this lesson and drop your edits."),
+        ];
+
+        foreach ((string key, Rectangle rect, string text) in buttons)
+        {
+            if (Contains(rect, uiMouse))
+            {
+                return (key, rect, text);
+            }
+        }
+
+        return null;
+    }
+
+    private void DrawTip(UiFrame.Metrics frame)
+    {
+        if (string.IsNullOrEmpty(_tip))
+        {
+            return;
+        }
+
+        const int size = 15;
+        const int pad = 10;
+        int maxText = Math.Min(460, Math.Max(160, (int)frame.Tweak.Width - pad * 2));
+        List<string> lines = UiType.Wrap(_tip, size, maxText, UiFace.Regular);
+        if (lines.Count > 3)
+        {
+            lines = lines.GetRange(0, 3);
+        }
+
+        int boxW = maxText + pad * 2;
+        int boxH = pad * 2 + lines.Count * (size + 4);
+        int rightLimit = (int)frame.Live.X - 12;
+        int x = (int)_tipAnchor.X;
+        if (x + boxW > rightLimit)
+        {
+            x = Math.Max(8, rightLimit - boxW);
+        }
+
+        int y = (int)_tipAnchor.Y - boxH - 8;
+        int top = (int)frame.Top + 8;
+        int footerTop = frame.Height - frame.Bottom;
+        if (y < top)
+        {
+            y = (int)_tipAnchor.Y + (int)_tipAnchor.Height + 8;
+        }
+
+        if (y + boxH > footerTop - 6)
+        {
+            y = Math.Max(top, footerTop - 6 - boxH);
+        }
+
+        Raylib.DrawRectangle(x, y, boxW, boxH, Palette.Tooltip);
+        Raylib.DrawRectangleLines(x, y, boxW, boxH, Palette.Accent);
+        int lineY = y + pad;
+        foreach (string line in lines)
+        {
+            UiType.Draw(line, x + pad, lineY, size, Palette.Body, UiFace.Regular);
+            lineY += size + 4;
+        }
     }
 
     private void Layout(UiFrame.Metrics frame)

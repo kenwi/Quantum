@@ -52,6 +52,7 @@ internal sealed class ScrollPopup
         "  + / -   Scale UI content (45%-200%; texture still fills the window)    Ctrl+0   Reset to 65%\n" +
         "  O   Toggle auto-orbit    Arrows   Look around\n" +
         "  Hover 3D parts   Educational tips (when HUD is on)\n" +
+        "  Hover a tweak button   A short note after a moment. A click hides it\n" +
         "  S   Screenshot";
 
     private Rectangle _box;
