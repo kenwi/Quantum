@@ -40,13 +40,7 @@ public sealed class StateVisualizer
         // Keep the view steady while reading a tooltip.
         if (_autoOrbit && _hover is null)
         {
-            if (circuitColumns > 0)
-            {
-                // Face the two rows so columns run left to right, not into the distance.
-                float yawDelta = 0f - _orbitYaw;
-                _orbitYaw += yawDelta * (1f - MathF.Exp(-3f * deltaTime));
-            }
-            else
+            if (circuitColumns == 0)
             {
                 _orbitYaw += deltaTime * 12f;
                 if (_orbitYaw >= 360f)
@@ -58,10 +52,11 @@ public sealed class StateVisualizer
 
         // Extra distance when a second sphere would otherwise crop the arrow and the column.
         // A circuit row needs still more room so every column stays in frame.
-        float targetDistance = circuitColumns > 0
-            ? 11.5f + Math.Max(0, circuitColumns - 2) * 0.85f
-            : 10.2f + Math.Max(0, qubitCount - 1) * 3.4f;
-        _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
+        if (circuitColumns == 0)
+        {
+            float targetDistance = 10.2f + Math.Max(0, qubitCount - 1) * 3.4f;
+            _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
+        }
 
         if (Raylib.IsKeyDown(KeyboardKey.Left))
         {
@@ -88,10 +83,9 @@ public sealed class StateVisualizer
             _orbitPitch = Math.Clamp(_orbitPitch + deltaTime * 40f, 8f, 80f);
         }
 
-        if (!pitching)
+        if (!pitching && circuitColumns == 0)
         {
-            float targetPitch = circuitColumns > 0 ? 14f : 28f;
-            _orbitPitch = Lerp(_orbitPitch, targetPitch, 1f - MathF.Exp(-3f * deltaTime));
+            _orbitPitch = Lerp(_orbitPitch, 28f, 1f - MathF.Exp(-3f * deltaTime));
         }
 
         if (Raylib.IsKeyPressed(KeyboardKey.O))
@@ -99,16 +93,37 @@ public sealed class StateVisualizer
             _autoOrbit = !_autoOrbit;
         }
 
-        // Look a little below the rows so both wires sit above the circuit grid.
-        Vector3 focus = circuitColumns > 0 ? new Vector3(0f, 0.15f, 0.6f) : new Vector3(0f, 1.1f, 0f);
-        Vector3 cameraPos = OrbitPosition(focus, _orbitDistance, _orbitYaw, _orbitPitch);
+        Vector3 focus;
+        Vector3 cameraPos;
+        Vector3 up;
+        float fov;
+        CameraProjection projection;
+        if (circuitColumns > 0)
+        {
+            // Straight down on the flat grid. Orthographic so the columns do not recede.
+            float span = Math.Max(0, circuitColumns - 1) * QubitLayout.SlotSpacing;
+            focus = new Vector3(1.1f, QubitLayout.SphereRadius, 0f);
+            cameraPos = focus + new Vector3(0f, 24f, 0f);
+            up = -Vector3.UnitZ;
+            fov = Math.Max(12f, span / 1.35f + 4f);
+            projection = CameraProjection.Orthographic;
+        }
+        else
+        {
+            focus = new Vector3(0f, 1.1f, 0f);
+            cameraPos = OrbitPosition(focus, _orbitDistance, _orbitYaw, _orbitPitch);
+            up = Vector3.UnitY;
+            fov = 42f;
+            projection = CameraProjection.Perspective;
+        }
+
         _camera = new Camera3D
         {
             Position = cameraPos,
             Target = focus,
-            Up = Vector3.UnitY,
-            FovY = 42f,
-            Projection = CameraProjection.Perspective,
+            Up = up,
+            FovY = fov,
+            Projection = projection,
         };
 
         List<HoverTarget> targets = scene.CircuitColumns is { Count: > 0 }
@@ -233,11 +248,11 @@ public sealed class StateVisualizer
 
     private void DrawCircuitColumns(IReadOnlyList<IReadOnlyList<QubitView>> columns, SceneState scene)
     {
-        const float spacing = 1.7f;
-        const float rowGap = 2.15f;
-        const float radius = 0.46f;
+        // Flat 2 by N grid. Columns run along X, wires along Z, every sphere the same size.
+        float spacing = QubitLayout.SlotSpacing;
+        float radius = QubitLayout.SphereRadius;
         float originX = -0.5f * (columns.Count - 1) * spacing;
-        float ring = Math.Max(2.2f, (columns.Count - 1) * spacing * 0.55f + radius * 2f);
+        float ring = Math.Max(3f, (columns.Count - 1) * spacing * 0.55f + spacing);
         Raylib.DrawCircle3D(new Vector3(0f, 0.01f, 0f), ring, Vector3.UnitX, 90f, Palette.Grid);
 
         for (int column = 0; column < columns.Count; column++)
@@ -245,9 +260,8 @@ public sealed class StateVisualizer
             IReadOnlyList<QubitView> pair = columns[column];
             for (int wire = 0; wire < pair.Count; wire++)
             {
-                // One row per wire, every column at the same depth. Wire 0 is the top row.
-                float row = ((pair.Count - 1) * 0.5f - wire) * rowGap;
-                Vector3 slot = new(originX + column * spacing, row, 0f);
+                float z = (wire - (pair.Count - 1) * 0.5f) * spacing;
+                Vector3 slot = new(originX + column * spacing, 0f, z);
                 DrawQubitSlot(pair[wire], slot, column * 10 + wire, scene, radius);
             }
         }
