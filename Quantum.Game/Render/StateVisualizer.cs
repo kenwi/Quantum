@@ -149,13 +149,13 @@ public sealed class StateVisualizer
         if (Raylib.IsKeyDown(KeyboardKey.Left))
         {
             _autoOrbit = false;
-            _orbitYaw -= deltaTime * 60f;
+            _orbitYaw += deltaTime * 60f;
         }
 
         if (Raylib.IsKeyDown(KeyboardKey.Right))
         {
             _autoOrbit = false;
-            _orbitYaw += deltaTime * 60f;
+            _orbitYaw -= deltaTime * 60f;
         }
 
         bool up = Raylib.IsKeyDown(KeyboardKey.Up);
@@ -217,12 +217,12 @@ public sealed class StateVisualizer
     {
         if (Raylib.IsKeyDown(KeyboardKey.Left))
         {
-            _flyYaw -= deltaTime * 60f;
+            _flyYaw += deltaTime * 60f;
         }
 
         if (Raylib.IsKeyDown(KeyboardKey.Right))
         {
-            _flyYaw += deltaTime * 60f;
+            _flyYaw -= deltaTime * 60f;
         }
 
         if (Raylib.IsKeyDown(KeyboardKey.Up))
