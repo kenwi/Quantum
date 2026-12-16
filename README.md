@@ -42,8 +42,8 @@ HUD titles, buttons, the footer, and lesson popups use Source Sans 3 Regular and
 |-------|--------|----------------|
 | Amplitudes | `Amplitudes/` | Complex amplitudes |
 | Qubits | `Qubits/` | Single-qubit state, Bloch helpers, Born measure |
-| Gates | `Gates/` | `IGate`, Pauli-X, Hadamard |
-| Register | `Register/` | Product-state multi-qubit register |
+| Gates | `Gates/` | `IGate`, Pauli-X, Pauli-Y, Pauli-Z, Hadamard, CNOT |
+| Register | `Register/` | Product register, and a 4-amplitude state vector for two qubits |
 | Demos | `Demos/` | Educational tour over live state |
 | State / Render | `State/`, `Render/` | Bloch mapping, HUD, hover explainers, UI scale |
 

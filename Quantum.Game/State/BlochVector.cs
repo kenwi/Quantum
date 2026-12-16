@@ -52,8 +52,9 @@ public readonly record struct BlochVector(float X, float Y, float Z)
 
         if (omega > MathF.PI - 1e-3f)
         {
-            // Antipodes have no unique great circle. Rotate through a fixed perpendicular.
-            Vector3 pivot = MathF.Abs(a.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
+            // Antipodes have no unique great circle. Rotate through +X so the arc
+            // stays on the sphere and is not edge-on to the usual camera.
+            Vector3 pivot = MathF.Abs(a.X) < 0.9f ? Vector3.UnitX : Vector3.UnitZ;
             Vector3 axis = Vector3.Normalize(Vector3.Cross(a, pivot));
             float angle = MathF.PI * t;
             Vector3 rotated = a * MathF.Cos(angle) + Vector3.Cross(axis, a) * MathF.Sin(angle);

@@ -38,7 +38,11 @@ internal sealed class ScrollPopup
         "  Theta / phi sliders   Set Bloch angles; 3D updates live\n" +
         "  Q / E   Nudge theta    A / D   Nudge phi\n" +
         "  Tab / Shift+Tab   Select register wire\n" +
-        "  X / M keys   Pauli-X or measure selected wire\n" +
+        "  X / Y / Z keys   Pauli gates on the selected wire (arrow travels on the sphere)\n" +
+        "  M   Measure selected wire\n" +
+        "  B   Measure many copies and tally 0s and 1s (live state stays)\n" +
+        "  G   Global phase times i (rings turn, arrow stays)\n" +
+        "  C   CNOT from the selected wire to the other (two-qubit vector)\n" +
         "  H gate button   Hadamard (keyboard H opens Help)\n" +
         "\n" +
         "UI and camera\n" +

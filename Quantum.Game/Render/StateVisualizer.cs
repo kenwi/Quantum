@@ -18,10 +18,11 @@ public sealed class StateVisualizer
     private Camera3D _camera;
     private HoverTarget? _hover;
     private readonly List<(Vector3 World, string Badge)> _badgeLabels = [];
-    private readonly List<(Vector3 World, string Text)> _ketWorld = [];
+    private readonly List<(Vector3 World, string Text, int Wire, int Outcome)> _ketWorld = [];
+    private readonly List<(Vector3 World, string Text)> _jointLabels = [];
     private readonly List<KetAnchor> _ketAnchors = [];
 
-    public readonly record struct KetAnchor(Vector2 Screen, string Text);
+    public readonly record struct KetAnchor(Vector2 Screen, string Text, int Wire, int Outcome);
 
     public IReadOnlyList<KetAnchor> KetAnchors => _ketAnchors;
 
@@ -128,19 +129,27 @@ public sealed class StateVisualizer
 
         _badgeLabels.Clear();
         _ketWorld.Clear();
+        _jointLabels.Clear();
         float originX = -0.5f * (qubits.Count - 1) * QubitLayout.SlotSpacing;
         for (int i = 0; i < qubits.Count; i++)
         {
             Vector3 slot = new(originX + i * QubitLayout.SlotSpacing, 0f, 0f);
-            DrawQubitSlot(qubits[i], slot);
+            DrawQubitSlot(qubits[i], slot, i, scene);
+        }
+
+        if (scene.Joint is { Length: 4 } joint)
+        {
+            DrawJointBars(joint);
         }
 
         Raylib.EndMode3D();
         _ketAnchors.Clear();
-        foreach ((Vector3 world, string text) in _ketWorld)
+        foreach ((Vector3 world, string text, int wire, int outcome) in _ketWorld)
         {
-            _ketAnchors.Add(new KetAnchor(Raylib.GetWorldToScreen(world, _camera), text));
+            _ketAnchors.Add(new KetAnchor(Raylib.GetWorldToScreen(world, _camera), text, wire, outcome));
         }
+
+        DrawJointCaptions();
 
         DrawBadgeLetters(scene);
     }
@@ -180,14 +189,24 @@ public sealed class StateVisualizer
         Raylib.DrawCircle3D(new Vector3(0f, 0.01f, 0f), radius, Vector3.UnitX, 90f, color);
     }
 
-    private void DrawQubitSlot(QubitView view, Vector3 origin)
+    private void DrawQubitSlot(QubitView view, Vector3 origin, int index, SceneState scene)
     {
         Vector3 center = origin + new Vector3(0f, 1.25f, 0f);
 
         DrawBlochSphere(center);
         DrawBlochAxes(center);
-        DrawStateVector(center, view.Bloch);
-        DrawAmplitudeColumns(origin + QubitLayout.ColumnOffset, view);
+        BlochVector bloch = view.Bloch;
+        if (!view.Mixed && scene.MotionActive && scene.MotionIndex == index)
+        {
+            bloch = BlochVector.Slerp(scene.MotionFrom, scene.MotionTo, scene.MotionT);
+        }
+
+        if (!view.Mixed && bloch.Length > 0.05f)
+        {
+            DrawStateVector(center, bloch);
+        }
+
+        DrawAmplitudeColumns(origin + QubitLayout.ColumnOffset, view, index);
 
         if (!string.IsNullOrEmpty(view.GateBadge))
         {
@@ -332,7 +351,7 @@ public sealed class StateVisualizer
         Raylib.DrawSphereWires(tip, tipRadius + 0.03f, 8, 8, Palette.State);
     }
 
-    private void DrawAmplitudeColumns(Vector3 origin, QubitView view)
+    private void DrawAmplitudeColumns(Vector3 origin, QubitView view, int wire)
     {
         const float maxHeight = 2.1f;
         const float width = 0.28f;
@@ -358,8 +377,14 @@ public sealed class StateVisualizer
             Raylib.DrawCubeWiresV(c1, new Vector3(width, h1, depth), Raylib.Fade(Color.White, 0.35f));
         }
 
-        // A zero amplitude has no argument. Do not draw a ring at angle 0 for it.
-        if (view.Probability0 > 1e-4)
+        if (view.Preceding is not null)
+        {
+            DrawFadedColumn(origin + new Vector3(-0.95f, 0f, -0.35f), view.Preceding.Probability0, Palette.Amp0);
+            DrawFadedColumn(origin + new Vector3(-0.55f, 0f, -0.35f), view.Preceding.Probability1, Palette.Amp1);
+        }
+
+        // A zero amplitude has no argument. A mixed wire has no single phase.
+        if (!view.Mixed && view.Probability0 > 1e-4)
         {
             DrawPhaseRing(
                 origin + new Vector3(-0.22f, Math.Max(h0, 0.08f) + 0.18f, 0f),
@@ -367,7 +392,7 @@ public sealed class StateVisualizer
                 IsHover(HoverKind.PhaseRing0) ? Palette.StateGlow : Palette.Amp0);
         }
 
-        if (view.Probability1 > 1e-4)
+        if (!view.Mixed && view.Probability1 > 1e-4)
         {
             DrawPhaseRing(
                 origin + new Vector3(0.22f, Math.Max(h1, 0.08f) + 0.18f, 0f),
@@ -376,8 +401,51 @@ public sealed class StateVisualizer
         }
 
         // Standalone kets beside the columns, drawn later in Source Code Pro at body size.
-        _ketWorld.Add((origin + new Vector3(-0.78f, 1.55f, 0f), "|0>"));
-        _ketWorld.Add((origin + new Vector3(0.78f, 1.55f, 0f), "|1>"));
+        _ketWorld.Add((origin + new Vector3(-1.25f, 1.85f, 0f), "|0>", wire, 0));
+        _ketWorld.Add((origin + new Vector3(1.25f, 1.85f, 0f), "|1>", wire, 1));
+    }
+
+    private static void DrawFadedColumn(Vector3 origin, double probability, Color color)
+    {
+        float h = (float)probability * 1.35f;
+        if (h <= 0.02f)
+        {
+            return;
+        }
+
+        Vector3 c = origin + new Vector3(0f, h * 0.5f, 0f);
+        Raylib.DrawCubeV(c, new Vector3(0.22f, h, 0.22f), Raylib.Fade(color, 0.45f));
+    }
+
+    private void DrawJointBars(double[] joint)
+    {
+        Vector3 origin = new(0f, 1.45f, 1.05f);
+        string[] names = ["00", "01", "10", "11"];
+        for (int i = 0; i < 4; i++)
+        {
+            float h = (float)joint[i] * 1.7f;
+            float x = (i - 1.5f) * 0.55f;
+            if (h > 0.02f)
+            {
+                Vector3 c = origin + new Vector3(x, h * 0.5f, 0f);
+                Color fill = i is 0 or 3 ? Palette.Amp0 : Palette.Amp1;
+                Raylib.DrawCubeV(c, new Vector3(0.32f, h, 0.32f), fill);
+                Raylib.DrawCubeWiresV(c, new Vector3(0.32f, h, 0.32f), Raylib.Fade(Color.White, 0.35f));
+            }
+
+            _jointLabels.Add((origin + new Vector3(x, Math.Max(h, 0.08f) + 0.28f, 0f), names[i]));
+        }
+    }
+
+    private void DrawJointCaptions()
+    {
+        foreach ((Vector3 world, string text) in _jointLabels)
+        {
+            Vector2 screen = Raylib.GetWorldToScreen(world, _camera);
+            int size = 22;
+            int tw = UiType.Width(text, size, UiFace.Regular);
+            UiType.Draw(text, (int)screen.X - tw / 2, (int)screen.Y, size, Palette.Title, UiFace.Regular);
+        }
     }
 
     private void DrawGateChip(Vector3 center)

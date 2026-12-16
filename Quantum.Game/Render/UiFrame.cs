@@ -33,7 +33,7 @@ internal static class UiFrame
         string HotkeyLine2);
 
     public const string Hotkeys =
-        "I explain   H help   F clean 3D   SPACE pause   [ ] step   +/- zoom   Tab wire   X/M gates   Esc quit";
+        "I explain   H help   F clean 3D   SPACE pause   [ ] step   +/- zoom   Tab wire   X/Y/Z/M gates   Esc quit";
 
     public static Metrics Measure(int qubitCount)
     {
@@ -107,7 +107,7 @@ internal static class UiFrame
         liveH = Math.Min(liveH, maxSide);
         rowH = Math.Max(28, (liveH - 28) / rows);
 
-        int tweakH = Math.Min(tight ? 168 : 236, maxSide);
+        int tweakH = Math.Min(tight ? 200 : 308, maxSide);
         var live = new Rectangle(width - margin - liveW, top + gap, liveW, liveH);
         var tweak = new Rectangle(margin, height - bottom - tweakH - gap, tweakW, tweakH);
 

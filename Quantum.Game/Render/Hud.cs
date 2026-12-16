@@ -95,7 +95,7 @@ internal static class Hud
         }
 
         DrawQubitLegend(scene, frame);
-        DrawKetLabels(ketAnchors, frame);
+        DrawKetLabels(ketAnchors, frame, scene);
         controls.Draw(scene);
 
         if (scaleToastSeconds > 0f)
@@ -185,7 +185,10 @@ internal static class Hud
         }
     }
 
-    private static void DrawKetLabels(IReadOnlyList<StateVisualizer.KetAnchor> kets, UiFrame.Metrics frame)
+    private static void DrawKetLabels(
+        IReadOnlyList<StateVisualizer.KetAnchor> kets,
+        UiFrame.Metrics frame,
+        SceneState scene)
     {
         int size = frame.BodySize;
         int sw = Math.Max(1, Raylib.GetScreenWidth());
@@ -212,6 +215,12 @@ internal static class Hud
             }
 
             UiType.Draw(ket.Text, (int)box.X, (int)box.Y, size, Palette.Title, UiFace.Mono);
+            if (scene.ShowShots && ket.Wire == scene.ShotWire)
+            {
+                string count = (ket.Outcome == 0 ? scene.Shot0 : scene.Shot1).ToString();
+                int countSize = Math.Max(14, size - 2);
+                UiType.Draw(count, (int)box.X, (int)box.Y - countSize - 4, countSize, Palette.Accent, UiFace.Regular);
+            }
         }
     }
 
@@ -308,7 +317,11 @@ internal static class Hud
                 labelSize,
                 active ? Palette.State : Palette.Title);
             UiType.Draw(
-                UiFrame.Fit($"P0={q.Probability0:0.000}  P1={q.Probability1:0.000}", probSize, textMax, UiFace.Regular),
+                UiFrame.Fit(
+                    $"P0={q.Probability0:0.000}  P1={q.Probability1:0.000}  P(+)={q.ProbabilityPlus:0.000}",
+                    probSize,
+                    textMax,
+                    UiFace.Regular),
                 x + 12,
                 rowY + labelSize + 4,
                 probSize,

@@ -24,8 +24,13 @@ internal sealed class ControlPanel
     private Rectangle _thetaTrack;
     private Rectangle _phiTrack;
     private Rectangle _btnX;
+    private Rectangle _btnY;
+    private Rectangle _btnZ;
     private Rectangle _btnH;
     private Rectangle _btnM;
+    private Rectangle _btnShots;
+    private Rectangle _btnPhase;
+    private Rectangle _btnCnot;
     private Rectangle _btnReload;
     private Rectangle _btnPrev;
     private Rectangle _btnNext;
@@ -130,10 +135,45 @@ internal sealed class ControlPanel
             return;
         }
 
+        if (Contains(_btnY, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ApplyGate(PauliY.Instance);
+            return;
+        }
+
+        if (Contains(_btnZ, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ApplyGate(PauliZ.Instance);
+            return;
+        }
+
         if (Contains(_btnH, uiMouse))
         {
             WantsMouse = true;
             tour.ApplyGate(Hadamard.Instance);
+            return;
+        }
+
+        if (Contains(_btnShots, uiMouse))
+        {
+            WantsMouse = true;
+            tour.MeasureMany();
+            return;
+        }
+
+        if (Contains(_btnPhase, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ApplyGlobalPhase();
+            return;
+        }
+
+        if (Contains(_btnCnot, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ApplyCnot();
             return;
         }
 
@@ -210,8 +250,13 @@ internal sealed class ControlPanel
             phiValue);
 
         DrawButton(_btnX, "X");
+        DrawButton(_btnY, "Y");
+        DrawButton(_btnZ, "Z");
         DrawButton(_btnH, "H");
         DrawButton(_btnM, "M");
+        DrawButton(_btnShots, "Shots");
+        DrawButton(_btnPhase, "Phase");
+        DrawButton(_btnCnot, "CX");
         DrawButton(_btnReload, "Reload");
     }
 
@@ -256,13 +301,30 @@ internal sealed class ControlPanel
         _thetaTrack = new Rectangle(x, thetaTrackY, w, trackH);
         _phiTrack = new Rectangle(x, phiTrackY, w, trackH);
 
-        int gateGap = 6;
-        int small = Math.Max(36, (w - gateGap * 3) / 5);
-        int reloadW = w - (small + gateGap) * 3;
-        _btnX = new Rectangle(x, gateY, small, btnH);
-        _btnH = new Rectangle(x + small + gateGap, gateY, small, btnH);
-        _btnM = new Rectangle(x + (small + gateGap) * 2, gateY, small, btnH);
-        _btnReload = new Rectangle(x + (small + gateGap) * 3, gateY, reloadW, btnH);
+        int gateGap = 4;
+        int row2Y = gateY + btnH + 4;
+        int panelBottomLimit = (int)panel.Y + (int)panel.Height - 6;
+        if (row2Y + btnH > panelBottomLimit)
+        {
+            row2Y = panelBottomLimit - btnH;
+            if (row2Y < gateY + btnH)
+            {
+                gateY = Math.Max((int)_phiTrack.Y + (int)_phiTrack.Height + 4, row2Y - btnH - 4);
+            }
+        }
+
+        int cell = (w - gateGap * 3) / 4;
+        _btnX = new Rectangle(x, gateY, cell, btnH);
+        _btnY = new Rectangle(x + (cell + gateGap), gateY, cell, btnH);
+        _btnZ = new Rectangle(x + (cell + gateGap) * 2, gateY, cell, btnH);
+        _btnH = new Rectangle(x + (cell + gateGap) * 3, gateY, w - (cell + gateGap) * 3, btnH);
+
+        int cell2 = (w - gateGap * 4) / 5;
+        _btnM = new Rectangle(x, row2Y, cell2, btnH);
+        _btnShots = new Rectangle(x + (cell2 + gateGap), row2Y, cell2, btnH);
+        _btnPhase = new Rectangle(x + (cell2 + gateGap) * 2, row2Y, cell2, btnH);
+        _btnCnot = new Rectangle(x + (cell2 + gateGap) * 3, row2Y, cell2, btnH);
+        _btnReload = new Rectangle(x + (cell2 + gateGap) * 4, row2Y, w - (cell2 + gateGap) * 4, btnH);
     }
 
     private static void DrawSlider(Rectangle track, string label, float t01, string value)
@@ -287,12 +349,13 @@ internal sealed class ControlPanel
         bool hot = Contains(rect, _uiMouse);
         Raylib.DrawRectangleRec(rect, hot ? new Color(48, 58, 78, 255) : new Color(32, 40, 56, 255));
         Raylib.DrawRectangleLinesEx(rect, 1, Palette.Accent);
-        int tw = UiType.Width(label, 18);
+        int size = rect.Width < 78 ? 14 : 18;
+        int tw = UiType.Width(label, size);
         UiType.Draw(
             label,
             (int)(rect.X + (rect.Width - tw) * 0.5f),
-            (int)(rect.Y + 4),
-            18,
+            (int)(rect.Y + Math.Max(2, (rect.Height - size) * 0.5f)),
+            size,
             Palette.Title);
     }
 
