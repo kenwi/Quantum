@@ -250,12 +250,35 @@ internal sealed class CircuitPanel
             DrawButton(_starts[wire], CircuitGrid.StartLabel(_grid.Initial(wire)), false);
             for (int column = 0; column < _grid.ColumnCount; column++)
             {
+                if (AmpCover(wire, column, out _, out _))
+                {
+                    continue;
+                }
+
                 DrawCell(
                     _cells[wire, column],
                     _grid.Cell(wire, column),
                     _grid.Chances(wire, column),
-                    _grid.OnChance(wire, column),
-                    _grid.AmplitudesAt(wire, column));
+                    _grid.OnChance(wire, column));
+            }
+        }
+
+        for (int wire = 0; wire < _grid.WireCount; wire++)
+        {
+            for (int column = 0; column < _grid.ColumnCount; column++)
+            {
+                if (_grid.Cell(wire, column) != CircuitGrid.Op.Amps)
+                {
+                    continue;
+                }
+
+                Complex[]? amplitudes = _grid.AmplitudesAt(wire, column);
+                if (amplitudes is not { Length: > 0 })
+                {
+                    continue;
+                }
+
+                DrawAmplitudeMatrix(AmpRect(wire, column), amplitudes);
             }
         }
 
@@ -358,7 +381,7 @@ internal sealed class CircuitPanel
             ("sphere", _palSphere, "Bloch sphere. Drop it on a cell to draw that wire's state there."),
             ("live", _palLive, "Live state. Drop it on a cell to draw the probabilities of the state so far."),
             ("on", _palOn, "On or Off. Drop it on a wire to show whether that wire would be on. It does not collapse later columns."),
-            ("amps", _palAmps, "Amplitude matrix. Drop it on a column to draw each amplitude of the state so far."),
+            ("amps", _palAmps, "Amplitude matrix. Drop it on a cell. The drawing fills the block of cells from there, across the wires."),
             ("row", _btnRow, "Add a wire. The new row starts as sure 0."),
             ("row-remove", _btnRowRemove, "Remove the last wire. The last remaining row stays."),
             ("col", _btnCol, "Add a column on the right."),
@@ -381,6 +404,13 @@ internal sealed class CircuitPanel
 
             for (int column = 0; column < _grid.ColumnCount; column++)
             {
+                if (AmpCover(wire, column, out int originWire, out int originColumn) &&
+                    Contains(_cells[wire, column], _uiMouse) &&
+                    _grid.AmplitudesAt(originWire, originColumn) is { } covered)
+                {
+                    return ($"amps-{originWire}-{originColumn}", AmpRect(originWire, originColumn), CircuitGrid.FormatAmplitudes(covered));
+                }
+
                 CircuitGrid.Op op = _grid.Cell(wire, column);
                 if (op != CircuitGrid.Op.Empty && Contains(_cells[wire, column], _uiMouse))
                 {
@@ -388,9 +418,6 @@ internal sealed class CircuitPanel
                     {
                         CircuitGrid.Op.Live => _grid.ChanceTip(wire, column),
                         CircuitGrid.Op.OnOff => CircuitGrid.OnOffTip(_grid.OnChance(wire, column) ?? 0),
-                        CircuitGrid.Op.Amps => _grid.AmplitudesAt(wire, column) is { } amps
-                            ? CircuitGrid.FormatAmplitudes(amps)
-                            : "",
                         _ => Tip(op, wire),
                     };
                     return ($"cell-{wire}-{column}", _cells[wire, column], text);
@@ -539,6 +566,42 @@ internal sealed class CircuitPanel
         _starts = new Rectangle[_grid.WireCount];
     }
 
+    private bool AmpCover(int wire, int column, out int originWire, out int originColumn)
+    {
+        (int spanColumns, int spanRows) = CircuitGrid.AmpSpan(_grid.WireCount);
+        for (originWire = 0; originWire < _grid.WireCount; originWire++)
+        {
+            for (originColumn = 0; originColumn < _grid.ColumnCount; originColumn++)
+            {
+                if (_grid.Cell(originWire, originColumn) != CircuitGrid.Op.Amps)
+                {
+                    continue;
+                }
+
+                int lastWire = Math.Min(_grid.WireCount, originWire + spanRows) - 1;
+                int lastColumn = Math.Min(_grid.ColumnCount, originColumn + spanColumns) - 1;
+                if (wire >= originWire && wire <= lastWire && column >= originColumn && column <= lastColumn)
+                {
+                    return true;
+                }
+            }
+        }
+
+        originWire = -1;
+        originColumn = -1;
+        return false;
+    }
+
+    private Rectangle AmpRect(int wire, int column)
+    {
+        (int spanColumns, int spanRows) = CircuitGrid.AmpSpan(_grid.WireCount);
+        int lastWire = Math.Min(_grid.WireCount, wire + spanRows) - 1;
+        int lastColumn = Math.Min(_grid.ColumnCount, column + spanColumns) - 1;
+        Rectangle origin = _cells[wire, column];
+        Rectangle far = _cells[lastWire, lastColumn];
+        return new Rectangle(origin.X, origin.Y, far.X + far.Width - origin.X, far.Y + far.Height - origin.Y);
+    }
+
     private bool HitCell(Vector2 point, out int wire, out int column)
     {
         for (wire = 0; wire < _grid.WireCount; wire++)
@@ -561,18 +624,11 @@ internal sealed class CircuitPanel
         Rectangle rect,
         CircuitGrid.Op op,
         double[]? chances,
-        double? onChance,
-        Complex[]? amplitudes)
+        double? onChance)
     {
         if (op == CircuitGrid.Op.OnOff && onChance is double chance)
         {
             DrawOnOff(rect, chance);
-            return;
-        }
-
-        if (op == CircuitGrid.Op.Amps && amplitudes is { Length: > 0 })
-        {
-            DrawAmplitudeMatrix(rect, amplitudes);
             return;
         }
 

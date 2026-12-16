@@ -206,6 +206,15 @@ public sealed class CircuitGrid
         DropOn(0, 2, Drop.Amps);
     }
 
+    /// <summary>Three wires, so an amplitude matrix fills 2 columns and 3 rows.</summary>
+    public void PlaceAmpSpan()
+    {
+        AddWire();
+        Clear();
+        DropOn(0, 0, Drop.H);
+        DropOn(0, 1, Drop.Amps);
+    }
+
     public void DropOn(int wire, int column, Drop drop)
     {
         if (!Inside(wire, column))
@@ -297,6 +306,21 @@ public sealed class CircuitGrid
 
     public static string OnOffTip(double probability) =>
         $"{OnOffWord(probability)}. Chance this wire is on if measured. Later columns stay as they are.";
+
+    /// <summary>
+    /// Circuit cells an amplitude matrix fills, starting at the drop.
+    /// Three wires use 2 columns and 3 rows.
+    /// </summary>
+    public static (int Columns, int Rows) AmpSpan(int wires)
+    {
+        if (wires <= 1)
+        {
+            return (2, 1);
+        }
+
+        int columns = wires % 2 == 0 ? wires : (wires + 1) / 2;
+        return (columns, wires);
+    }
 
     public static (int Columns, int Rows) MatrixShape(int count)
     {
