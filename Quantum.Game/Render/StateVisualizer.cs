@@ -679,7 +679,6 @@ public sealed class StateVisualizer
         float z0 = wires <= 1 ? anchor.Z : (0 - (wires - 1) * 0.5f) * spacing;
         var tile = new Color(214, 230, 242, 255);
         var wash = new Color(36, 110, 200, 255);
-        var disk = new Color(120, 214, 240, 255);
         var edge = new Color(28, 48, 72, 255);
         for (int row = 0; row < rows; row++)
         {
@@ -692,10 +691,6 @@ public sealed class StateVisualizer
                 var footCenter = new Vector3(x, 0.16f, z);
                 Raylib.DrawCubeV(footCenter, new Vector3(foot, 0.32f, foot), tile);
                 Raylib.DrawCubeWiresV(footCenter, new Vector3(foot, 0.32f, foot), edge);
-                Raylib.DrawCubeWiresV(
-                    new Vector3(x, 0.32f + 0.55f, z),
-                    new Vector3(0.62f, 1.1f, 0.62f),
-                    edge);
 
                 double p = value.MagnitudeSquared;
                 float columnH = (float)p * 1.35f;
@@ -703,22 +698,12 @@ public sealed class StateVisualizer
                 {
                     Raylib.DrawCubeV(
                         new Vector3(x, 0.32f + columnH * 0.5f, z),
-                        new Vector3(0.62f, columnH, 0.62f),
+                        new Vector3(0.72f, columnH, 0.72f),
                         wash);
                     Raylib.DrawCubeWiresV(
                         new Vector3(x, 0.32f + columnH * 0.5f, z),
-                        new Vector3(0.62f, columnH, 0.62f),
+                        new Vector3(0.72f, columnH, 0.72f),
                         Raylib.Fade(Color.White, 0.35f));
-                }
-
-                float mag = (float)value.Magnitude;
-                if (mag > 0.04f)
-                {
-                    float radius = 0.22f + mag * 0.42f;
-                    float lift = 0.32f + columnH + radius;
-                    Vector3 center = new(x, lift, z);
-                    Raylib.DrawSphere(center, radius, disk);
-                    Raylib.DrawSphereWires(center, radius, 10, 10, edge);
                 }
             }
         }
