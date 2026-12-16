@@ -41,9 +41,14 @@ public sealed class QuantumGame : GameBase
             $"Quantum ready - UI design {UiCanvas.DesignWidth}x{UiCanvas.DesignHeight}, " +
             "manual tour + live Bloch edits.");
 
-        if (string.Equals(Environment.GetEnvironmentVariable("QUANTUM_CIRCUIT"), "bell", StringComparison.OrdinalIgnoreCase))
+        string? circuitMode = Environment.GetEnvironmentVariable("QUANTUM_CIRCUIT");
+        if (circuitMode is "bell" or "open" or "placed")
         {
-            _circuit.LoadBell(_tour);
+            _circuit.Enter(_tour);
+            if (circuitMode == "placed")
+            {
+                _circuit.PlaceSample();
+            }
         }
 
         if (int.TryParse(Environment.GetEnvironmentVariable("QUANTUM_START_STEP"), out int step) &&
@@ -144,7 +149,7 @@ public sealed class QuantumGame : GameBase
         {
             if (_circuit.Open)
             {
-                _circuitPanel.Update(uiMouse);
+                _circuitPanel.Update(uiMouse, deltaTime);
             }
             else
             {

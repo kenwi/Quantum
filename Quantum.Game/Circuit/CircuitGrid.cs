@@ -1,19 +1,17 @@
+using Quantum.Amplitudes;
 using Quantum.Demos;
-using Quantum.Gates;
 using Quantum.Qubits;
-using Quantum.Register;
 using Quantum.State;
 
 namespace Quantum.Circuit;
 
 /// <summary>
-/// Two wires and a handful of columns. Empty means do nothing.
-/// A click cycles empty, H, X. Two clicks in one column place CNOT, control then target.
+/// Rows are wires and columns run left to right. A cell stays empty until a gate or a sphere is dropped on it.
 /// </summary>
 public sealed class CircuitGrid
 {
-    public const int Wires = 2;
-    public const int Columns = 6;
+    public const int MaxWires = 4;
+    public const int MaxColumns = 8;
 
     public enum Op
     {
@@ -22,38 +20,40 @@ public sealed class CircuitGrid
         X,
         Control,
         Target,
+        Sphere,
     }
-
-    private readonly Op[,] _cells = new Op[Wires, Columns];
-    private int _armWire = -1;
-    private int _armColumn = -1;
-
-    public bool Open { get; private set; }
-
-    /// <summary>The bottom grid. Enter toggles this while the circuit is open.</summary>
-    public bool GridShown { get; private set; } = true;
-
-    public readonly record struct WireReadout(float X, float Y, float Z, double P0, double P1)
-    {
-        public float Length => MathF.Sqrt(X * X + Y * Y + Z * Z);
-    }
-
-    public readonly record struct ColumnReadout(
-        WireReadout Top,
-        WireReadout Bottom,
-        double P00,
-        double P01,
-        double P10,
-        double P11);
 
     public enum Drop
     {
         H,
         X,
         Cnot,
+        Sphere,
     }
 
+    public enum Start
+    {
+        Zero,
+        One,
+        Plus,
+        Minus,
+    }
+
+    private Op[,] _cells = new Op[2, 4];
+    private Start[] _initial = [Start.Zero, Start.Zero];
+
+    public int WireCount { get; private set; } = 2;
+
+    public int ColumnCount { get; private set; } = 4;
+
+    public bool Open { get; private set; }
+
+    /// <summary>The bottom grid. Enter toggles this while the circuit is open.</summary>
+    public bool GridShown { get; private set; } = true;
+
     public Op Cell(int wire, int column) => _cells[wire, column];
+
+    public Start Initial(int wire) => _initial[wire];
 
     public void Enter(ExampleTour tour)
     {
@@ -66,263 +66,342 @@ public sealed class CircuitGrid
 
     public void ToggleGrid() => GridShown = !GridShown;
 
+    public void CycleInitial(int wire)
+    {
+        if (wire < 0 || wire >= WireCount)
+        {
+            return;
+        }
+
+        _initial[wire] = _initial[wire] switch
+        {
+            Start.Zero => Start.One,
+            Start.One => Start.Plus,
+            Start.Plus => Start.Minus,
+            _ => Start.Zero,
+        };
+    }
+
+    public void AddWire()
+    {
+        if (WireCount >= MaxWires)
+        {
+            return;
+        }
+
+        var next = new Op[WireCount + 1, ColumnCount];
+        CopyInto(next);
+        _cells = next;
+        var starts = new Start[WireCount + 1];
+        Array.Copy(_initial, starts, WireCount);
+        _initial = starts;
+        WireCount++;
+    }
+
+    public void AddColumn()
+    {
+        if (ColumnCount >= MaxColumns)
+        {
+            return;
+        }
+
+        var next = new Op[WireCount, ColumnCount + 1];
+        CopyInto(next);
+        _cells = next;
+        ColumnCount++;
+    }
+
     public void Clear()
     {
-        Array.Clear(_cells);
-        _armWire = -1;
-        _armColumn = -1;
+        _cells = new Op[WireCount, ColumnCount];
     }
 
-    /// <summary>H on the top wire, then CNOT down onto the second wire.</summary>
-    public void LoadBell(ExampleTour tour)
+    public void ClearCell(int wire, int column)
+    {
+        if (!Inside(wire, column))
+        {
+            return;
+        }
+
+        if (_cells[wire, column] is Op.Control or Op.Target)
+        {
+            ClearCnot(column);
+            return;
+        }
+
+        _cells[wire, column] = Op.Empty;
+    }
+
+    /// <summary>One gate and one sphere, so a capture can show both.</summary>
+    public void PlaceSample()
     {
         Clear();
-        _cells[0, 0] = Op.H;
-        _cells[0, 1] = Op.Control;
-        _cells[1, 1] = Op.Target;
-        Enter(tour);
+        DropOn(0, 0, Drop.H);
+        DropOn(0, 1, Drop.Sphere);
     }
 
-    public void Click(int wire, int column)
-    {
-        if (wire is < 0 or >= Wires || column is < 0 or >= Columns)
-        {
-            return;
-        }
-
-        if (ColumnIsCnot(column))
-        {
-            ClearColumn(column);
-            Disarm();
-            return;
-        }
-
-        if (_armColumn == column && _armWire >= 0 && _armWire != wire)
-        {
-            ClearColumn(column);
-            _cells[_armWire, column] = Op.Control;
-            _cells[wire, column] = Op.Target;
-            Disarm();
-            return;
-        }
-
-        _cells[wire, column] = _cells[wire, column] switch
-        {
-            Op.Empty => Op.H,
-            Op.H => Op.X,
-            _ => Op.Empty,
-        };
-        _armWire = wire;
-        _armColumn = column;
-    }
-
-    /// <summary>Drop a palette gate onto a wire. CNOT uses that wire as control and the other as target.</summary>
     public void DropOn(int wire, int column, Drop drop)
     {
-        if (wire is < 0 or >= Wires || column is < 0 or >= Columns)
+        if (!Inside(wire, column))
         {
             return;
         }
 
-        Disarm();
+        ClearCnot(column);
         if (drop == Drop.Cnot)
         {
-            int other = wire == 0 ? 1 : 0;
-            ClearColumn(column);
+            if (WireCount < 2)
+            {
+                return;
+            }
+
+            int other = (wire + 1) % WireCount;
             _cells[wire, column] = Op.Control;
             _cells[other, column] = Op.Target;
             return;
         }
 
-        if (ColumnIsCnot(column))
+        _cells[wire, column] = drop switch
         {
-            ClearColumn(column);
-        }
-
-        _cells[wire, column] = drop == Drop.H ? Op.H : Op.X;
-    }
-
-    public StateVector Run()
-    {
-        StateVector state = Fresh();
-        for (int column = 0; column < Columns; column++)
-        {
-            ApplyColumn(state, column);
-        }
-
-        return state;
-    }
-
-    /// <summary>State after each column, left to right, starting from sure 0.</summary>
-    public ColumnReadout[] Readouts()
-    {
-        var readouts = new ColumnReadout[Columns];
-        StateVector state = Fresh();
-        for (int column = 0; column < Columns; column++)
-        {
-            ApplyColumn(state, column);
-            (double p0, double p1, double x, double y, double z) = state.Reduced(0);
-            (double q0, double q1, double x1, double y1, double z1) = state.Reduced(1);
-            readouts[column] = new ColumnReadout(
-                new WireReadout((float)x, (float)y, (float)z, p0, p1),
-                new WireReadout((float)x1, (float)y1, (float)z1, q0, q1),
-                state.Probability(0),
-                state.Probability(1),
-                state.Probability(2),
-                state.Probability(3));
-        }
-
-        return readouts;
-    }
-
-    private List<QubitView[]> ColumnViews()
-    {
-        var columns = new List<QubitView[]>(Columns);
-        StateVector state = Fresh();
-        for (int column = 0; column < Columns; column++)
-        {
-            ApplyColumn(state, column);
-            bool mixed = !state.TryProduct(out Qubit q0, out Qubit q1);
-            var pair = new QubitView[Wires];
-            for (int wire = 0; wire < Wires; wire++)
-            {
-                double? column0 = null;
-                double? column1 = null;
-                if (mixed)
-                {
-                    (double p0, double p1, _, _, _) = state.Reduced(wire);
-                    column0 = p0;
-                    column1 = p1;
-                }
-
-                pair[wire] = new QubitView
-                {
-                    Label = wire == 0 ? "q0" : "q1",
-                    Qubit = wire == 0 ? q0 : q1,
-                    GateBadge = ColumnBadge(wire, column),
-                    Mixed = mixed,
-                    HideColumns = true,
-                    Column0 = column0,
-                    Column1 = column1,
-                };
-            }
-
-            columns.Add(pair);
-        }
-
-        return columns;
-    }
-
-    private string? ColumnBadge(int wire, int column)
-    {
-        if (TryCnot(column, out int control, out _) && wire == control)
-        {
-            return "CX";
-        }
-
-        return _cells[wire, column] switch
-        {
-            Op.H => "H",
-            Op.X => "X",
-            _ => null,
+            Drop.H => Op.H,
+            Drop.X => Op.X,
+            Drop.Sphere => Op.Sphere,
+            _ => Op.Empty,
         };
-    }
-
-    private static StateVector Fresh() => StateVector.FromProduct(Qubit.Zero, Qubit.Zero);
-
-    private void ApplyColumn(StateVector state, int column)
-    {
-        if (TryCnot(column, out int control, out int target))
-        {
-            Cnot.Apply(state, control, target);
-            return;
-        }
-
-        ApplySingle(state, 0, column);
-        ApplySingle(state, 1, column);
     }
 
     public SceneState BuildScene(SceneState tour)
     {
-        StateVector state = Run();
-        bool mixed = !state.TryProduct(out Qubit q0, out Qubit q1);
-        var qubits = new List<QubitView>(Wires);
-        for (int wire = 0; wire < Wires; wire++)
+        var marks = new List<CircuitMark>();
+        var qubits = new List<QubitView>(WireCount);
+        Complex[] final = Evolve(ColumnCount - 1);
+        for (int wire = 0; wire < WireCount; wire++)
         {
-            double? column0 = null;
-            double? column1 = null;
-            if (mixed)
-            {
-                (double p0, double p1, _, _, _) = state.Reduced(wire);
-                column0 = p0;
-                column1 = p1;
-            }
-
-            qubits.Add(new QubitView
-            {
-                Label = wire == 0 ? "q0" : "q1",
-                Qubit = wire == 0 ? q0 : q1,
-                GateBadge = Badge(wire),
-                Mixed = mixed,
-                HideColumns = mixed,
-                Column0 = column0,
-                Column1 = column1,
-            });
+            qubits.Add(ViewOf(final, wire, $"q{wire}"));
         }
 
-        double theta = 0;
-        double phi = 0;
-        bool phiDefined = false;
-        if (!mixed)
+        for (int column = 0; column < ColumnCount; column++)
         {
-            q0.GetBlochAngles(out theta, out phi, out phiDefined);
+            Complex[] state = Evolve(column);
+            for (int wire = 0; wire < WireCount; wire++)
+            {
+                Op op = _cells[wire, column];
+                if (op == Op.Empty)
+                {
+                    continue;
+                }
+
+                bool sphere = op == Op.Sphere;
+                string label = LabelOf(wire, column);
+                marks.Add(new CircuitMark(
+                    wire,
+                    column,
+                    sphere,
+                    label,
+                    TipOf(op, wire),
+                    ViewOf(state, wire, $"q{wire}")));
+            }
         }
 
         return new SceneState
         {
             Title = "Circuit",
-            Subtitle = "Two wires, left to right",
+            Subtitle = "Rows and columns",
             Explanation = GridShown
-                ? "Each column is a pair of spheres, left to right. Enter hides the circuit grid."
-                : "Each column is a pair of spheres, left to right. Enter shows the circuit grid.",
-            CircuitColumns = ColumnViews(),
+                ? "Drop a gate or a sphere on a cell. Enter hides the circuit grid."
+                : "Drop a gate or a sphere on a cell. Enter shows the circuit grid.",
+            CircuitWireCount = WireCount,
+            CircuitColumnCount = ColumnCount,
+            CircuitMarks = marks,
             Eli5 =
-                "The grid stays on screen. Each row is a wire and time moves left to right. Beside every column is the state after that column: a small Bloch disk for each wire, and four bars for the pair chances 00, 01, 10, and 11. Drag H, X, or CX from the palette onto a cell. A click still cycles empty, H, and X. Two clicks in one column still place CNOT, control then target. Clear empties the grid.",
+                "The grid starts empty. Drag H, X, CX, or a sphere onto a cell. A gate shows up in that cell and as a block in the 3D grid. A sphere shows the state of that wire after the gates to its left. Each row has a starting state. +row and +col grow the grid.",
             Qubits = qubits,
             ExampleCount = 0,
             Paused = true,
             ShowHud = tour.ShowHud,
             ShowHelp = tour.ShowHelp,
             ShowEli5 = tour.ShowEli5,
-            Theta = theta,
-            Phi = phi,
-            PhiDefined = phiDefined,
-            Joint = [state.Probability(0), state.Probability(1), state.Probability(2), state.Probability(3)],
             Recipe = Recipe(),
         };
     }
 
-    private void ApplySingle(StateVector state, int wire, int column)
+    public static string StartLabel(Start start) => start switch
     {
-        IGate? gate = _cells[wire, column] switch
+        Start.One => "|1>",
+        Start.Plus => "|+>",
+        Start.Minus => "|->",
+        _ => "|0>",
+    };
+
+    private QubitView ViewOf(Complex[] state, int wire, string label)
+    {
+        (double x, double y, double z) = BlochOf(state, wire);
+        double length = Math.Sqrt(x * x + y * y + z * z);
+        bool mixed = length < 0.97;
+        Qubit qubit = mixed
+            ? Qubit.Zero
+            : Qubit.FromBloch(Math.Acos(Math.Clamp(z, -1, 1)), Math.Atan2(y, x));
+        double p0 = (1 + z) * 0.5;
+        return new QubitView
         {
-            Op.H => Hadamard.Instance,
-            Op.X => PauliX.Instance,
-            _ => null,
+            Label = label,
+            Qubit = qubit,
+            Mixed = mixed,
+            HideColumns = true,
+            Column0 = p0,
+            Column1 = 1 - p0,
         };
-        if (gate is not null)
+    }
+
+    private Complex[] Evolve(int throughColumn)
+    {
+        Complex[] amp = Product();
+        int last = Math.Min(throughColumn, ColumnCount - 1);
+        for (int column = 0; column <= last; column++)
         {
-            state.Apply(wire, gate);
+            ApplyColumn(amp, column);
+        }
+
+        return amp;
+    }
+
+    private Complex[] Product()
+    {
+        Complex[] amp = [Complex.One];
+        for (int wire = 0; wire < WireCount; wire++)
+        {
+            Qubit q = QubitOf(_initial[wire]);
+            var next = new Complex[amp.Length * 2];
+            for (int i = 0; i < amp.Length; i++)
+            {
+                next[(i << 1) | 0] = amp[i] * q.Amplitude0;
+                next[(i << 1) | 1] = amp[i] * q.Amplitude1;
+            }
+
+            amp = next;
+        }
+
+        return amp;
+    }
+
+    private void ApplyColumn(Complex[] amp, int column)
+    {
+        if (TryCnot(column, out int control, out int target))
+        {
+            ApplyCnot(amp, control, target);
+            return;
+        }
+
+        for (int wire = 0; wire < WireCount; wire++)
+        {
+            if (_cells[wire, column] == Op.H)
+            {
+                ApplySingle(amp, wire, hadamard: true);
+            }
+            else if (_cells[wire, column] == Op.X)
+            {
+                ApplySingle(amp, wire, hadamard: false);
+            }
         }
     }
 
-    private bool ColumnIsCnot(int column) => TryCnot(column, out _, out _);
+    private void ApplySingle(Complex[] amp, int wire, bool hadamard)
+    {
+        int bit = Bit(wire);
+        double s = Math.Sqrt(0.5);
+        for (int i = 0; i < amp.Length; i++)
+        {
+            if ((i & bit) != 0)
+            {
+                continue;
+            }
+
+            int j = i | bit;
+            Complex a = amp[i];
+            Complex b = amp[j];
+            if (hadamard)
+            {
+                amp[i] = (a + b) * s;
+                amp[j] = (a - b) * s;
+            }
+            else
+            {
+                amp[i] = b;
+                amp[j] = a;
+            }
+        }
+    }
+
+    private void ApplyCnot(Complex[] amp, int control, int target)
+    {
+        int cBit = Bit(control);
+        int tBit = Bit(target);
+        for (int i = 0; i < amp.Length; i++)
+        {
+            if ((i & cBit) == 0 || (i & tBit) != 0)
+            {
+                continue;
+            }
+
+            int j = i | tBit;
+            (amp[i], amp[j]) = (amp[j], amp[i]);
+        }
+    }
+
+    private (double X, double Y, double Z) BlochOf(Complex[] amp, int wire)
+    {
+        int bit = Bit(wire);
+        double p0 = 0;
+        Complex coh = Complex.Zero;
+        for (int i = 0; i < amp.Length; i++)
+        {
+            if ((i & bit) != 0)
+            {
+                continue;
+            }
+
+            p0 += amp[i].MagnitudeSquared;
+            coh += amp[i].Conjugate * amp[i | bit];
+        }
+
+        return (2 * coh.Real, 2 * coh.Imaginary, 2 * p0 - 1);
+    }
+
+    private int Bit(int wire) => 1 << (WireCount - 1 - wire);
+
+    private static Qubit QubitOf(Start start) => start switch
+    {
+        Start.One => Qubit.One,
+        Start.Plus => Qubit.Plus,
+        Start.Minus => Qubit.Minus,
+        _ => Qubit.Zero,
+    };
+
+    private string LabelOf(int wire, int column) => _cells[wire, column] switch
+    {
+        Op.H => "H",
+        Op.X => "X",
+        Op.Control => "CX",
+        Op.Target => "CX",
+        Op.Sphere => "sphere",
+        _ => "",
+    };
+
+    private static string TipOf(Op op, int wire) => op switch
+    {
+        Op.H => "Hadamard on this wire. A sure 0 becomes a fair mix, and the arrow lies on the equator.",
+        Op.X => "Pauli-X on this wire. Sure 0 and sure 1 trade places.",
+        Op.Control => "CNOT control. When this wire is 1, the next wire flips.",
+        Op.Target => "CNOT target. It flips when the control wire is 1.",
+        Op.Sphere => $"Bloch sphere for q{wire} after the gates to the left in this column. Only a dropped sphere is drawn.",
+        _ => "",
+    };
 
     private bool TryCnot(int column, out int control, out int target)
     {
         control = -1;
         target = -1;
-        for (int wire = 0; wire < Wires; wire++)
+        for (int wire = 0; wire < WireCount; wire++)
         {
             if (_cells[wire, column] == Op.Control)
             {
@@ -337,70 +416,51 @@ public sealed class CircuitGrid
         return control >= 0 && target >= 0 && control != target;
     }
 
-    private void ClearColumn(int column)
+    private void ClearCnot(int column)
     {
-        for (int wire = 0; wire < Wires; wire++)
+        for (int wire = 0; wire < WireCount; wire++)
         {
-            _cells[wire, column] = Op.Empty;
+            if (_cells[wire, column] is Op.Control or Op.Target)
+            {
+                _cells[wire, column] = Op.Empty;
+            }
         }
     }
 
-    private void Disarm()
-    {
-        _armWire = -1;
-        _armColumn = -1;
-    }
+    private bool Inside(int wire, int column) =>
+        wire >= 0 && wire < WireCount && column >= 0 && column < ColumnCount;
 
-    private string? Badge(int wire)
+    private void CopyInto(Op[,] next)
     {
-        for (int column = Columns - 1; column >= 0; column--)
+        for (int wire = 0; wire < WireCount; wire++)
         {
-            if (TryCnot(column, out int control, out int target) && (wire == control || wire == target))
+            for (int column = 0; column < ColumnCount; column++)
             {
-                return "CX";
-            }
-
-            if (_cells[wire, column] == Op.H)
-            {
-                return "H";
-            }
-
-            if (_cells[wire, column] == Op.X)
-            {
-                return "X";
+                next[wire, column] = _cells[wire, column];
             }
         }
-
-        return null;
     }
 
     private List<string> Recipe()
     {
         var recipe = new List<string>();
-        for (int column = 0; column < Columns; column++)
+        for (int column = 0; column < ColumnCount; column++)
         {
             if (TryCnot(column, out _, out _))
             {
                 recipe.Add("CX");
-                continue;
             }
 
-            if (_cells[0, column] is Op.H)
+            for (int wire = 0; wire < WireCount; wire++)
             {
-                recipe.Add("H");
-            }
-            else if (_cells[0, column] is Op.X)
-            {
-                recipe.Add("X");
-            }
-
-            if (_cells[1, column] is Op.H)
-            {
-                recipe.Add("H");
-            }
-            else if (_cells[1, column] is Op.X)
-            {
-                recipe.Add("X");
+                if (_cells[wire, column] == Op.H)
+                {
+                    recipe.Add("H");
+                }
+                else if (_cells[wire, column] == Op.X)
+                {
+                    recipe.Add("X");
+                }
             }
         }
 

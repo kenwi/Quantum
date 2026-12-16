@@ -5,7 +5,7 @@ using Raylib_cs;
 namespace Quantum.Render;
 
 /// <summary>
-/// Circuit grid with a live readout on every column. The 3D view stays behind it.
+/// Rows and columns. Gates and spheres appear only where they are dropped.
 /// </summary>
 internal sealed class CircuitPanel
 {
@@ -15,22 +15,40 @@ internal sealed class CircuitPanel
         H,
         X,
         Cnot,
+        Sphere,
     }
 
+    private const float TipDelay = 0.5f;
+
     private readonly CircuitGrid _grid;
+    private readonly bool _forceTip;
     private Rectangle _band;
     private Rectangle _btnCircuit;
     private Rectangle _btnClear;
     private Rectangle _palH;
     private Rectangle _palX;
     private Rectangle _palCx;
-    private readonly Rectangle[,] _cells = new Rectangle[CircuitGrid.Wires, CircuitGrid.Columns];
-    private readonly Rectangle[,] _bloch = new Rectangle[CircuitGrid.Wires, CircuitGrid.Columns];
-    private readonly Rectangle[] _chance = new Rectangle[CircuitGrid.Columns];
+    private Rectangle _palSphere;
+    private Rectangle _btnRow;
+    private Rectangle _btnCol;
+    private Rectangle[,] _cells = new Rectangle[2, 4];
+    private Rectangle[] _starts = new Rectangle[2];
     private DragKind _drag;
     private Vector2 _uiMouse;
+    private string? _hoverKey;
+    private float _hoverTime;
+    private bool _tipHidden;
+    private string? _tip;
+    private Rectangle _tipAnchor;
 
-    public CircuitPanel(CircuitGrid grid) => _grid = grid;
+    public CircuitPanel(CircuitGrid grid)
+    {
+        _grid = grid;
+        _forceTip = string.Equals(
+            Environment.GetEnvironmentVariable("QUANTUM_HOVER"),
+            "gate",
+            StringComparison.OrdinalIgnoreCase);
+    }
 
     public bool Open => _grid.Open;
 
@@ -38,36 +56,39 @@ internal sealed class CircuitPanel
 
     public bool WantsMouse { get; private set; }
 
-    public void Update(Vector2 uiMouse)
+    public void Update(Vector2 uiMouse, float deltaTime)
     {
         _uiMouse = uiMouse;
         WantsMouse = false;
         if (!_grid.GridShown)
         {
             _drag = DragKind.None;
+            _tip = null;
             return;
         }
 
-        Layout(UiFrame.Measure(CircuitGrid.Wires));
-
+        Layout(UiFrame.Measure(Math.Max(1, _grid.WireCount)));
         bool pressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
         bool released = Raylib.IsMouseButtonReleased(MouseButton.Left);
+        TrackTip(deltaTime, pressed);
+
         if (_drag != DragKind.None)
         {
             WantsMouse = true;
+            if (released && HitCell(uiMouse, out int wire, out int column))
+            {
+                CircuitGrid.Drop drop = _drag switch
+                {
+                    DragKind.X => CircuitGrid.Drop.X,
+                    DragKind.Cnot => CircuitGrid.Drop.Cnot,
+                    DragKind.Sphere => CircuitGrid.Drop.Sphere,
+                    _ => CircuitGrid.Drop.H,
+                };
+                _grid.DropOn(wire, column, drop);
+            }
+
             if (released)
             {
-                if (HitCell(uiMouse, out int wire, out int column))
-                {
-                    CircuitGrid.Drop drop = _drag switch
-                    {
-                        DragKind.X => CircuitGrid.Drop.X,
-                        DragKind.Cnot => CircuitGrid.Drop.Cnot,
-                        _ => CircuitGrid.Drop.H,
-                    };
-                    _grid.DropOn(wire, column, drop);
-                }
-
                 _drag = DragKind.None;
             }
 
@@ -97,6 +118,12 @@ internal sealed class CircuitPanel
             return;
         }
 
+        if (Contains(_palSphere, uiMouse))
+        {
+            BeginDrag(DragKind.Sphere);
+            return;
+        }
+
         if (Contains(_btnCircuit, uiMouse))
         {
             WantsMouse = true;
@@ -111,10 +138,34 @@ internal sealed class CircuitPanel
             return;
         }
 
+        if (Contains(_btnRow, uiMouse))
+        {
+            WantsMouse = true;
+            _grid.AddWire();
+            return;
+        }
+
+        if (Contains(_btnCol, uiMouse))
+        {
+            WantsMouse = true;
+            _grid.AddColumn();
+            return;
+        }
+
+        for (int wire = 0; wire < _grid.WireCount; wire++)
+        {
+            if (Contains(_starts[wire], uiMouse))
+            {
+                WantsMouse = true;
+                _grid.CycleInitial(wire);
+                return;
+            }
+        }
+
         if (HitCell(uiMouse, out int hitWire, out int hitColumn))
         {
             WantsMouse = true;
-            _grid.Click(hitWire, hitColumn);
+            _grid.ClearCell(hitWire, hitColumn);
         }
     }
 
@@ -125,45 +176,41 @@ internal sealed class CircuitPanel
             return;
         }
 
-        UiFrame.Metrics frame = UiFrame.Measure(CircuitGrid.Wires);
+        UiFrame.Metrics frame = UiFrame.Measure(Math.Max(1, _grid.WireCount));
         Layout(frame);
-        CircuitGrid.ColumnReadout[] readouts = _grid.Readouts();
         bool compact = _band.Height < 240;
         int bodySize = compact ? 13 : 15;
 
         Raylib.DrawRectangleRec(_band, new Color(18, 22, 32, 255));
         Raylib.DrawRectangleLinesEx(_band, 1, Palette.Grid);
-        DrawButton(_btnCircuit, "Circuit", selected: true);
-        DrawButton(_btnClear, "Clear", selected: false);
-        DrawButton(_palH, "H", selected: false);
-        DrawButton(_palX, "X", selected: false);
-        DrawButton(_palCx, "CX", selected: false);
+        DrawButton(_btnCircuit, "Circuit", true);
+        DrawButton(_btnClear, "Clear", false);
+        DrawButton(_palH, "H", false);
+        DrawButton(_palX, "X", false);
+        DrawButton(_palCx, "CX", false);
+        DrawButton(_palSphere, "Sphere", false);
+        DrawButton(_btnRow, "+row", false);
+        DrawButton(_btnCol, "+col", false);
 
-        int hintX = (int)_palCx.X + (int)_palCx.Width + 10;
+        int hintX = (int)_btnCol.X + (int)_btnCol.Width + 10;
         int hintW = Math.Max(40, (int)_band.X + (int)_band.Width - hintX - 8);
         UiType.Draw(
-            UiFrame.Fit("Drag onto the grid. Each column is the state so far.", bodySize, hintW, UiFace.Regular),
+            UiFrame.Fit("Drag a gate or a sphere onto a cell.", bodySize, hintW, UiFace.Regular),
             hintX,
             (int)_btnCircuit.Y + 4,
             bodySize,
             Palette.Body,
             UiFace.Regular);
 
-        for (int wire = 0; wire < CircuitGrid.Wires; wire++)
+        for (int wire = 0; wire < _grid.WireCount; wire++)
         {
             Rectangle sample = _cells[wire, 0];
-            UiType.Draw(wire == 0 ? "q0" : "q1", (int)_band.X + 8, (int)sample.Y + 4, bodySize, Palette.Dim);
-            for (int column = 0; column < CircuitGrid.Columns; column++)
+            UiType.Draw($"q{wire}", (int)_band.X + 8, (int)sample.Y + 6, bodySize, Palette.Dim);
+            DrawButton(_starts[wire], CircuitGrid.StartLabel(_grid.Initial(wire)), false);
+            for (int column = 0; column < _grid.ColumnCount; column++)
             {
                 DrawCell(_cells[wire, column], _grid.Cell(wire, column));
-                CircuitGrid.WireReadout readout = wire == 0 ? readouts[column].Top : readouts[column].Bottom;
-                DrawBloch(_bloch[wire, column], readout);
             }
-        }
-
-        for (int column = 0; column < CircuitGrid.Columns; column++)
-        {
-            DrawChances(_chance[column], readouts[column]);
         }
 
         if (_drag != DragKind.None)
@@ -172,17 +219,154 @@ internal sealed class CircuitPanel
             {
                 DragKind.X => "X",
                 DragKind.Cnot => "CX",
+                DragKind.Sphere => "Sphere",
                 _ => "H",
             };
-            var ghost = new Rectangle(_uiMouse.X - 18, _uiMouse.Y - 14, 36, 28);
-            DrawButton(ghost, label, selected: true);
+            DrawButton(new Rectangle(_uiMouse.X - 22, _uiMouse.Y - 14, 64, 28), label, true);
         }
+
+        DrawTip();
     }
 
     private void BeginDrag(DragKind kind)
     {
         WantsMouse = true;
         _drag = kind;
+    }
+
+    private void TrackTip(float deltaTime, bool pressed)
+    {
+        (string Key, Rectangle Rect, string Text)? hit = Hovered();
+        if (_forceTip && hit is null)
+        {
+            hit = FirstPlaced();
+        }
+
+        if (hit is null)
+        {
+            _hoverKey = null;
+            _hoverTime = 0f;
+            _tip = null;
+            _tipHidden = false;
+            return;
+        }
+
+        if (hit.Value.Key != _hoverKey)
+        {
+            _hoverKey = hit.Value.Key;
+            _hoverTime = 0f;
+            _tip = null;
+            _tipHidden = false;
+        }
+
+        _tipAnchor = hit.Value.Rect;
+        if (pressed && !_forceTip)
+        {
+            _tip = null;
+            _tipHidden = true;
+            return;
+        }
+
+        if (_tipHidden)
+        {
+            return;
+        }
+
+        _hoverTime += deltaTime;
+        if (_hoverTime >= TipDelay || _forceTip)
+        {
+            _tip = hit.Value.Text;
+        }
+    }
+
+    private (string Key, Rectangle Rect, string Text)? FirstPlaced()
+    {
+        for (int wire = 0; wire < _grid.WireCount; wire++)
+        {
+            for (int column = 0; column < _grid.ColumnCount; column++)
+            {
+                if (_grid.Cell(wire, column) != CircuitGrid.Op.Empty)
+                {
+                    return ($"cell-{wire}-{column}", _cells[wire, column], Tip(_grid.Cell(wire, column), wire));
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private (string Key, Rectangle Rect, string Text)? Hovered()
+    {
+        (string Key, Rectangle Rect, string Text)[] tools =
+        [
+            ("h", _palH, "Hadamard. Drag it onto a cell. Sure 0 becomes a fair mix."),
+            ("x", _palX, "Pauli-X. Drag it onto a cell. Sure 0 and sure 1 trade places."),
+            ("cx", _palCx, "CNOT. The cell you drop on is the control. The next row is the target."),
+            ("sphere", _palSphere, "Bloch sphere. Drop it on a cell to draw that wire's state there."),
+            ("row", _btnRow, "Add a wire. The new row starts as sure 0."),
+            ("col", _btnCol, "Add a column on the right."),
+        ];
+        foreach ((string key, Rectangle rect, string text) in tools)
+        {
+            if (Contains(rect, _uiMouse))
+            {
+                return (key, rect, text);
+            }
+        }
+
+        for (int wire = 0; wire < _grid.WireCount; wire++)
+        {
+            if (Contains(_starts[wire], _uiMouse))
+            {
+                return ($"start-{wire}", _starts[wire], "Starting state of this wire. Click to cycle |0>, |1>, |+>, and |->.");
+            }
+
+            for (int column = 0; column < _grid.ColumnCount; column++)
+            {
+                CircuitGrid.Op op = _grid.Cell(wire, column);
+                if (op != CircuitGrid.Op.Empty && Contains(_cells[wire, column], _uiMouse))
+                {
+                    return ($"cell-{wire}-{column}", _cells[wire, column], Tip(op, wire));
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static string Tip(CircuitGrid.Op op, int wire) => op switch
+    {
+        CircuitGrid.Op.H => "Hadamard on this wire. A sure 0 becomes a fair mix, and the arrow lies on the equator.",
+        CircuitGrid.Op.X => "Pauli-X on this wire. Sure 0 and sure 1 trade places.",
+        CircuitGrid.Op.Control => "CNOT control. When this wire is 1, the next wire flips.",
+        CircuitGrid.Op.Target => "CNOT target. It flips when the control wire is 1.",
+        CircuitGrid.Op.Sphere => $"Bloch sphere for q{wire} after the gates to the left. Click the cell to clear it.",
+        _ => "",
+    };
+
+    private void DrawTip()
+    {
+        if (string.IsNullOrEmpty(_tip))
+        {
+            return;
+        }
+
+        const int size = 15;
+        int maxText = 280;
+        List<string> lines = UiType.Wrap(_tip, size, maxText, UiFace.Regular);
+        int boxW = maxText + 20;
+        int boxH = 16 + lines.Count * (size + 4);
+        int x = (int)_band.X + 12;
+        int y = (int)(_band.Y + _band.Height - boxH - 10);
+
+        Raylib.DrawRectangle(x, y, boxW, boxH, Palette.Tooltip);
+        Raylib.DrawRectangleLines(x, y, boxW, boxH, Palette.State);
+        int lineY = y + 8;
+        foreach (string line in lines)
+        {
+            UiType.Draw(line, x + 10, lineY, size, Palette.Body, UiFace.Regular);
+            lineY += size + 4;
+        }
     }
 
     private void Layout(UiFrame.Metrics frame)
@@ -196,14 +380,14 @@ internal sealed class CircuitPanel
         }
 
         _band = new Rectangle(frame.Margin, top, Math.Max(280, right - frame.Margin), bottom - top);
+        EnsureCells();
 
         int x = (int)_band.X + 10;
-        int w = (int)_band.Width - 20;
+        int y = (int)_band.Y + 8;
         bool compact = _band.Height < 240;
         int btnH = compact ? 22 : 26;
         int gap = 6;
-        int y = (int)_band.Y + 8;
-        int btnW = compact ? 72 : 88;
+        int btnW = compact ? 64 : 78;
         _btnCircuit = new Rectangle(x, y, btnW, btnH);
         _btnClear = new Rectangle(x + btnW + gap, y, btnW, btnH);
         int palX = (int)_btnClear.X + btnW + gap * 2;
@@ -211,44 +395,55 @@ internal sealed class CircuitPanel
         _palH = new Rectangle(palX, y, palW, btnH);
         _palX = new Rectangle(palX + palW + gap, y, palW, btnH);
         _palCx = new Rectangle(palX + (palW + gap) * 2, y, palW + 8, btnH);
+        _palSphere = new Rectangle((int)_palCx.X + palW + 8 + gap, y, compact ? 58 : 72, btnH);
+        _btnRow = new Rectangle((int)_palSphere.X + (int)_palSphere.Width + gap, y, compact ? 48 : 58, btnH);
+        _btnCol = new Rectangle((int)_btnRow.X + (int)_btnRow.Width + gap, y, compact ? 48 : 58, btnH);
 
         int labelW = 28;
-        int gridTop = y + btnH + 10;
-        int gridBottom = (int)_band.Y + (int)_band.Height - 8;
-        int chanceH = compact ? 36 : 46;
-        int cellGap = 6;
+        int stateW = compact ? 40 : 48;
+        int gridTop = y + btnH + 12;
+        int gridBottom = (int)_band.Y + (int)_band.Height - 10;
+        int availableH = Math.Max(36, gridBottom - gridTop);
+        int availableW = (int)_band.Width - 20 - labelW - stateW - 8;
         int colGap = 8;
-        int availableH = Math.Max(48, gridBottom - gridTop - chanceH - 6);
-        int availableW = w - labelW;
-        int colW = (availableW - colGap * (CircuitGrid.Columns - 1)) / CircuitGrid.Columns;
-        int cellH = (availableH - cellGap) / CircuitGrid.Wires;
-        int gateW = Math.Max(22, (int)(colW * 0.58f));
-        int blochW = Math.Max(16, colW - gateW - 4);
-        cellH = Math.Max(18, Math.Min(cellH, compact ? 36 : 48));
-        int originX = x + labelW;
+        int rowGap = 8;
+        int cell = Math.Max(
+            18,
+            Math.Min(
+                (availableW - colGap * (_grid.ColumnCount - 1)) / _grid.ColumnCount,
+                (availableH - rowGap * (_grid.WireCount - 1)) / _grid.WireCount));
+        int originX = x + labelW + stateW + 8;
 
-        for (int column = 0; column < CircuitGrid.Columns; column++)
+        for (int wire = 0; wire < _grid.WireCount; wire++)
         {
-            int colX = originX + column * (colW + colGap);
-            for (int wire = 0; wire < CircuitGrid.Wires; wire++)
+            int cellY = gridTop + wire * (cell + rowGap);
+            _starts[wire] = new Rectangle(x + labelW, cellY, stateW, cell);
+            for (int column = 0; column < _grid.ColumnCount; column++)
             {
-                int cellY = gridTop + wire * (cellH + cellGap);
-                _cells[wire, column] = new Rectangle(colX, cellY, gateW, cellH);
-                _bloch[wire, column] = new Rectangle(colX + gateW + 3, cellY, blochW, cellH);
+                int colX = originX + column * (cell + colGap);
+                _cells[wire, column] = new Rectangle(colX, cellY, cell, cell);
             }
-
-            int barsY = gridTop + CircuitGrid.Wires * (cellH + cellGap);
-            _chance[column] = new Rectangle(colX, barsY, gateW, chanceH);
         }
+    }
+
+    private void EnsureCells()
+    {
+        if (_cells.GetLength(0) == _grid.WireCount && _cells.GetLength(1) == _grid.ColumnCount)
+        {
+            return;
+        }
+
+        _cells = new Rectangle[_grid.WireCount, _grid.ColumnCount];
+        _starts = new Rectangle[_grid.WireCount];
     }
 
     private bool HitCell(Vector2 point, out int wire, out int column)
     {
-        for (wire = 0; wire < CircuitGrid.Wires; wire++)
+        for (wire = 0; wire < _grid.WireCount; wire++)
         {
-            for (column = 0; column < CircuitGrid.Columns; column++)
+            for (column = 0; column < _grid.ColumnCount; column++)
             {
-                if (Contains(_cells[wire, column], point) || Contains(_bloch[wire, column], point))
+                if (Contains(_cells[wire, column], point))
                 {
                     return true;
                 }
@@ -265,6 +460,11 @@ internal sealed class CircuitPanel
         bool filled = op != CircuitGrid.Op.Empty;
         Raylib.DrawRectangleRec(rect, filled ? new Color(32, 44, 62, 255) : new Color(22, 26, 36, 255));
         Raylib.DrawRectangleLinesEx(rect, 1, filled ? Palette.Accent : Palette.Grid);
+        if (op == CircuitGrid.Op.Empty)
+        {
+            return;
+        }
+
         int cx = (int)(rect.X + rect.Width * 0.5f);
         int cy = (int)(rect.Y + rect.Height * 0.5f);
         float radius = Math.Max(4f, Math.Min(rect.Width, rect.Height) * 0.22f);
@@ -277,6 +477,10 @@ internal sealed class CircuitPanel
                 int tw = UiType.Width(letter, size);
                 UiType.Draw(letter, cx - tw / 2, cy - size / 2, size, Palette.Title);
                 break;
+            case CircuitGrid.Op.Sphere:
+                Raylib.DrawCircleLines(cx, cy, radius * 1.6f, Palette.SphereWire);
+                Raylib.DrawCircle(cx, cy, Math.Max(3f, radius * 0.45f), Palette.StateGlow);
+                break;
             case CircuitGrid.Op.Control:
                 Raylib.DrawCircle(cx, cy, radius, Palette.Accent);
                 break;
@@ -288,56 +492,7 @@ internal sealed class CircuitPanel
         }
     }
 
-    private static void DrawBloch(Rectangle box, CircuitGrid.WireReadout wire)
-    {
-        float radius = Math.Max(6f, Math.Min(box.Width, box.Height) * 0.42f);
-        int cx = (int)(box.X + box.Width * 0.5f);
-        int cy = (int)(box.Y + box.Height * 0.5f);
-        Raylib.DrawCircleLines(cx, cy, radius, Palette.SphereWire);
-        Raylib.DrawLine(cx - (int)radius, cy, cx + (int)radius, cy, Palette.Grid);
-        Raylib.DrawLine(cx, cy - (int)radius, cx, cy + (int)radius, Palette.Grid);
-        if (wire.Length < 0.2f)
-        {
-            Raylib.DrawCircle(cx, cy, Math.Max(2.5f, radius * 0.28f), Palette.StateGlow);
-            return;
-        }
-
-        float scale = radius * 0.82f / Math.Max(wire.Length, 0.001f);
-        int tipX = cx + (int)(wire.X * scale);
-        int tipY = cy - (int)(wire.Z * scale);
-        Raylib.DrawLine(cx, cy, tipX, tipY, Palette.State);
-        Raylib.DrawCircle(tipX, tipY, Math.Max(2f, radius * 0.22f), Palette.StateGlow);
-    }
-
-    private static void DrawChances(Rectangle rect, CircuitGrid.ColumnReadout readout)
-    {
-        // Slots stay under this column's gate: 00, 01, 10, 11. Empty slots stay dark.
-        double[] chances = [readout.P00, readout.P01, readout.P10, readout.P11];
-        string[] names = ["00", "01", "10", "11"];
-        int label = rect.Width >= 64 ? 11 : 0;
-        float gap = 2f;
-        float barW = (rect.Width - gap * 3f) / 4f;
-        float barArea = rect.Height - label - 2;
-        for (int i = 0; i < 4; i++)
-        {
-            float x = rect.X + i * (barW + gap);
-            Raylib.DrawRectangle((int)x, (int)rect.Y, Math.Max(1, (int)barW), (int)barArea, new Color(28, 32, 44, 255));
-            float h = (float)chances[i] * barArea;
-            if (h >= 1.5f)
-            {
-                Color fill = i is 0 or 3 ? Palette.Amp0 : Palette.Amp1;
-                Raylib.DrawRectangle((int)x, (int)(rect.Y + barArea - h), Math.Max(1, (int)barW), (int)h, fill);
-            }
-
-            if (label > 0)
-            {
-                int tw = UiType.Width(names[i], label);
-                UiType.Draw(names[i], (int)(x + (barW - tw) * 0.5f), (int)(rect.Y + barArea + 1), label, Palette.Dim);
-            }
-        }
-    }
-
-    private void DrawButton(Rectangle rect, string label, bool selected)
+    private static void DrawButton(Rectangle rect, string label, bool selected)
     {
         Color fill = selected ? new Color(36, 64, 58, 255) : new Color(32, 40, 56, 255);
         Raylib.DrawRectangleRec(rect, fill);

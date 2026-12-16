@@ -15,6 +15,9 @@ public sealed class StateVisualizer
     private float _orbitPitch = 28f;
     private float _orbitDistance = 10.2f;
     private float _distanceNudge;
+    private string? _hoverKey;
+    private float _hoverTime;
+    private bool _hoverHidden;
     private bool _autoOrbit = true;
     private Camera3D _camera;
     private HoverTarget? _hover;
@@ -36,7 +39,7 @@ public sealed class StateVisualizer
     public void Update(float deltaTime, SceneState scene)
     {
         int qubitCount = scene.Qubits.Count;
-        int circuitColumns = scene.CircuitColumns?.Count ?? 0;
+        int circuitColumns = scene.CircuitColumnCount;
 
         // Keep the view steady while reading a tooltip.
         if (_autoOrbit && _hover is null)
@@ -60,7 +63,7 @@ public sealed class StateVisualizer
         // Extra distance when a second sphere would otherwise crop the arrow and the column.
         // The circuit grid is wider, so the same orbit sits farther back.
         float targetDistance = circuitColumns > 0
-            ? 26f + Math.Max(0, circuitColumns - 1) * 2.4f
+            ? 26f + Math.Max(0, circuitColumns - 1) * 2.4f + Math.Max(0, scene.CircuitWireCount - 2) * 1.4f
             : 10.2f + Math.Max(0, qubitCount - 1) * 3.4f;
         targetDistance += _distanceNudge;
         _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
@@ -120,8 +123,8 @@ public sealed class StateVisualizer
             Projection = CameraProjection.Perspective,
         };
 
-        List<HoverTarget> targets = scene.CircuitColumns is { Count: > 0 }
-            ? []
+        List<HoverTarget> targets = scene.CircuitColumnCount > 0
+            ? CircuitTargets(scene)
             : HoverCatalog.Build(scene, QubitLayout.SphereRadius, QubitLayout.SlotSpacing);
         if (!scene.ShowHud && string.IsNullOrWhiteSpace(ForceHoverKind))
         {
@@ -143,8 +146,46 @@ public sealed class StateVisualizer
         }
         else
         {
-            _hover = Pick(targets, _camera);
+            HoverTarget? picked = Pick(targets, _camera);
+            if (scene.CircuitColumnCount > 0)
+            {
+                _hover = HoldCircuitTip(picked, deltaTime);
+            }
+            else
+            {
+                _hover = picked;
+            }
         }
+    }
+
+    private HoverTarget? HoldCircuitTip(HoverTarget? picked, float deltaTime)
+    {
+        string? key = picked is { } hit ? $"{hit.Kind}:{hit.Title}:{hit.Center}" : null;
+        if (key != _hoverKey)
+        {
+            _hoverKey = key;
+            _hoverTime = 0f;
+            _hoverHidden = false;
+        }
+
+        if (key is null)
+        {
+            return null;
+        }
+
+        if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+        {
+            _hoverHidden = true;
+            return null;
+        }
+
+        if (_hoverHidden)
+        {
+            return null;
+        }
+
+        _hoverTime += deltaTime;
+        return _hoverTime >= 0.5f ? picked : null;
     }
 
     public void Draw(SceneState scene)
@@ -158,7 +199,7 @@ public sealed class StateVisualizer
         Raylib.BeginMode3D(_camera);
 
         Raylib.DrawGrid(24, 1f);
-        if (scene.CircuitColumns is not { Count: > 0 })
+        if (scene.CircuitColumnCount <= 0)
         {
             DrawFloorRing(qubits.Count);
         }
@@ -167,9 +208,9 @@ public sealed class StateVisualizer
         _ketWorld.Clear();
         _jointLabels.Clear();
         _centerDots.Clear();
-        if (scene.CircuitColumns is { Count: > 0 } columns)
+        if (scene.CircuitColumnCount > 0)
         {
-            DrawCircuitColumns(columns, scene);
+            DrawCircuitMarks(scene);
         }
         else
         {
@@ -240,23 +281,66 @@ public sealed class StateVisualizer
         Raylib.DrawCircle3D(new Vector3(0f, 0.01f, 0f), radius, Vector3.UnitX, 90f, color);
     }
 
-    private void DrawCircuitColumns(IReadOnlyList<IReadOnlyList<QubitView>> columns, SceneState scene)
+    private static List<HoverTarget> CircuitTargets(SceneState scene)
     {
-        // Flat 2 by N grid. Columns run along X, wires along Z, every sphere the same size.
-        float spacing = QubitLayout.SlotSpacing;
-        float radius = QubitLayout.SphereRadius;
-        float originX = -0.5f * (columns.Count - 1) * spacing;
-        float ring = Math.Max(3f, (columns.Count - 1) * spacing * 0.55f + spacing);
-        Raylib.DrawCircle3D(new Vector3(0f, 0.01f, 0f), ring, Vector3.UnitX, 90f, Palette.Grid);
-
-        for (int column = 0; column < columns.Count; column++)
+        var targets = new List<HoverTarget>();
+        foreach (CircuitMark mark in scene.CircuitMarks)
         {
-            IReadOnlyList<QubitView> pair = columns[column];
-            for (int wire = 0; wire < pair.Count; wire++)
+            Vector3 slot = CircuitSlot(mark.Wire, mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount);
+            if (mark.Sphere)
             {
-                float z = (wire - (pair.Count - 1) * 0.5f) * spacing;
-                Vector3 slot = new(originX + column * spacing, 0f, z);
-                DrawQubitSlot(pair[wire], slot, column * 10 + wire, scene, radius);
+                Vector3 center = slot + new Vector3(0f, QubitLayout.SphereRadius + 0.35f, 0f);
+                targets.Add(new HoverTarget(
+                    HoverKind.BlochSphere,
+                    mark.Label,
+                    mark.Tip,
+                    center,
+                    QubitLayout.SphereRadius,
+                    2));
+            }
+            else
+            {
+                Vector3 center = slot + new Vector3(0f, 0.55f, 0f);
+                targets.Add(new HoverTarget(
+                    HoverKind.GateChip,
+                    mark.Label,
+                    mark.Tip,
+                    center,
+                    0.7f,
+                    2));
+            }
+        }
+
+        return targets;
+    }
+
+    private static Vector3 CircuitSlot(int wire, int column, int wires, int columns)
+    {
+        float spacing = QubitLayout.SlotSpacing;
+        float originX = -0.5f * (Math.Max(1, columns) - 1) * spacing;
+        float z = (wire - (Math.Max(1, wires) - 1) * 0.5f) * spacing;
+        return new Vector3(originX + column * spacing, 0f, z);
+    }
+
+    private void DrawCircuitMarks(SceneState scene)
+    {
+        float spacing = QubitLayout.SlotSpacing;
+        float span = Math.Max(scene.CircuitColumnCount - 1, scene.CircuitWireCount - 1) * spacing;
+        Raylib.DrawCircle3D(new Vector3(0f, 0.01f, 0f), Math.Max(3f, span * 0.55f + spacing), Vector3.UnitX, 90f, Palette.Grid);
+
+        foreach (CircuitMark mark in scene.CircuitMarks)
+        {
+            Vector3 slot = CircuitSlot(mark.Wire, mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount);
+            if (mark.Sphere)
+            {
+                DrawQubitSlot(mark.View, slot, mark.Column * 10 + mark.Wire, scene, QubitLayout.SphereRadius);
+            }
+            else
+            {
+                Vector3 center = slot + new Vector3(0f, 0.55f, 0f);
+                Raylib.DrawCubeV(center, new Vector3(1.15f, 1.1f, 1.15f), new Color(36, 44, 62, 240));
+                Raylib.DrawCubeWiresV(center, new Vector3(1.15f, 1.1f, 1.15f), Palette.Accent);
+                _badgeLabels.Add((center + new Vector3(0f, 0.85f, 0f), mark.Label));
             }
         }
     }
