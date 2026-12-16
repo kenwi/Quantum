@@ -94,10 +94,16 @@ internal static class UiFrame
 
         int gap = margin;
         int inner = width - margin * 2 - gap;
-        int tweakW = Math.Min(tight ? 300 : 360, (int)(inner * 0.56f));
-        int liveW = inner - tweakW;
-        liveW = Math.Clamp(liveW, 150, tight ? 260 : 340);
-        tweakW = inner - liveW;
+        // About half the old bottom-spanning box. Do not grow it to fill the gap before the live panel.
+        int tweakW = Math.Min(tight ? 280 : 560, Math.Max(260, (int)(inner * 0.36f)));
+        int liveW = Math.Clamp(tight ? 220 : 320, 160, tight ? 240 : 340);
+        int room = inner - liveW;
+        if (tweakW > room)
+        {
+            liveW = Math.Max(150, inner - Math.Max(240, tweakW));
+            room = inner - liveW;
+            tweakW = Math.Min(tweakW, Math.Max(200, room));
+        }
 
         int rows = Math.Max(1, qubitCount);
         int rowH = tight ? 42 : 56;
