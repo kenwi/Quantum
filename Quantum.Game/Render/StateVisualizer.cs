@@ -302,13 +302,14 @@ public sealed class StateVisualizer
             }
             else if (mark.Amplitudes is not null)
             {
-                Vector3 center = slot + new Vector3(0f, 0.8f, 0f);
+                Vector3 center = ColumnAnchor(mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount) +
+                    new Vector3(0f, 0.8f, 0f);
                 targets.Add(new HoverTarget(
                     HoverKind.Amps,
                     "Amplitudes",
                     mark.Tip,
                     center,
-                    1.2f,
+                    QubitLayout.SlotSpacing,
                     2));
             }
             else if (mark.Chances is not null)
@@ -357,6 +358,13 @@ public sealed class StateVisualizer
         return new Vector3(originX + column * spacing, 0f, z);
     }
 
+    private static Vector3 ColumnAnchor(int column, int wires, int columns)
+    {
+        Vector3 first = CircuitSlot(0, column, wires, columns);
+        Vector3 last = CircuitSlot(Math.Max(0, wires - 1), column, wires, columns);
+        return (first + last) * 0.5f;
+    }
+
     private void DrawCircuitMarks(SceneState scene)
     {
         float spacing = QubitLayout.SlotSpacing;
@@ -372,7 +380,10 @@ public sealed class StateVisualizer
             }
             else if (mark.Amplitudes is { } amplitudes)
             {
-                DrawAmplitudeBoard(slot, amplitudes);
+                DrawAmplitudeBoard(
+                    ColumnAnchor(mark.Column, scene.CircuitWireCount, scene.CircuitColumnCount),
+                    amplitudes,
+                    scene.CircuitWireCount);
             }
             else if (mark.Chances is { } chances)
             {
@@ -633,65 +644,81 @@ public sealed class StateVisualizer
 
     private void DrawOnOffBlock(Vector3 slot, double chance)
     {
-        const float panelH = 1.45f;
-        const float panelW = 1.05f;
-        const float thick = 0.16f;
+        const float width = 1.15f;
+        const float depth = 1.15f;
+        const float height = 1.4f;
         var paper = new Color(236, 240, 232, 255);
         var ink = new Color(70, 210, 80, 255);
-        Raylib.DrawCubeV(slot + new Vector3(0f, panelH * 0.5f, 0f), new Vector3(panelW, panelH, thick), paper);
-        float h = (float)Math.Clamp(chance, 0, 1) * panelH;
-        if (h > 0.02f)
+        var edge = new Color(36, 64, 48, 255);
+        float fill = (float)Math.Clamp(chance, 0, 1) * height;
+        float rest = height - fill;
+        if (fill > 0.02f)
         {
-            Raylib.DrawCubeV(
-                slot + new Vector3(0f, h * 0.5f, thick * 0.55f),
-                new Vector3(panelW * 0.92f, h, thick * 0.4f),
-                ink);
+            Raylib.DrawCubeV(slot + new Vector3(0f, fill * 0.5f, 0f), new Vector3(width, fill, depth), ink);
         }
 
-        _badgeLabels.Add((slot + new Vector3(0f, panelH * 0.55f, 0.2f), CircuitGrid.OnOffWord(chance)));
+        if (rest > 0.02f)
+        {
+            Raylib.DrawCubeV(slot + new Vector3(0f, fill + rest * 0.5f, 0f), new Vector3(width, rest, depth), paper);
+        }
+
+        Raylib.DrawCubeWiresV(slot + new Vector3(0f, height * 0.5f, 0f), new Vector3(width, height, depth), edge);
+        _badgeLabels.Add((slot + new Vector3(0f, height + 0.28f, 0f), CircuitGrid.OnOffWord(chance)));
     }
 
-    private void DrawAmplitudeBoard(Vector3 slot, Complex[] amplitudes)
+    private void DrawAmplitudeBoard(Vector3 anchor, Complex[] amplitudes, int wires)
     {
         (int columns, int rows) = CircuitGrid.MatrixShape(amplitudes.Length);
         int colBits = columns <= 1 ? 0 : (int)Math.Log2(columns);
         int rowBits = rows <= 1 ? 0 : (int)Math.Log2(rows);
-        float cell = Math.Min(0.7f, 2.1f / Math.Max(columns, rows));
-        float width = cell * columns;
-        float height = cell * rows;
-        var paper = new Color(232, 244, 252, 255);
+        float spacing = QubitLayout.SlotSpacing;
+        float span = Math.Max(0, wires - 1) * spacing;
+        float pitchZ = rows <= 1 ? 0f : wires <= 1 ? 1.4f : Math.Max(1.35f, span / (rows - 1));
+        float pitchX = columns <= 1 ? 0f : 1.4f;
+        const float foot = 1.05f;
+        float z0 = wires <= 1 ? anchor.Z : (0 - (wires - 1) * 0.5f) * spacing;
+        var tile = new Color(214, 230, 242, 255);
         var wash = new Color(36, 110, 200, 255);
         var disk = new Color(120, 214, 240, 255);
-        Vector3 origin = slot + new Vector3(-width * 0.5f, 0f, 0f);
-        Raylib.DrawCubeV(
-            origin + new Vector3(width * 0.5f, height * 0.5f, -0.06f),
-            new Vector3(width, height, 0.08f),
-            paper);
+        var edge = new Color(28, 48, 72, 255);
         for (int row = 0; row < rows; row++)
         {
             for (int column = 0; column < columns; column++)
             {
                 int index = CircuitGrid.MatrixIndex(row, column, columns, colBits + rowBits);
                 Complex value = index < amplitudes.Length ? amplitudes[index] : Complex.Zero;
-                float x = (column + 0.5f) * cell;
-                float top = height - row * cell;
-                float y = top - cell;
+                float x = anchor.X + (column - (columns - 1) * 0.5f) * pitchX;
+                float z = z0 + row * pitchZ;
+                var footCenter = new Vector3(x, 0.16f, z);
+                Raylib.DrawCubeV(footCenter, new Vector3(foot, 0.32f, foot), tile);
+                Raylib.DrawCubeWiresV(footCenter, new Vector3(foot, 0.32f, foot), edge);
+                Raylib.DrawCubeWiresV(
+                    new Vector3(x, 0.32f + 0.55f, z),
+                    new Vector3(0.62f, 1.1f, 0.62f),
+                    edge);
+
                 double p = value.MagnitudeSquared;
-                if (p > 0.01)
+                float columnH = (float)p * 1.35f;
+                if (columnH > 0.04f)
                 {
-                    float fill = (float)p * cell * 0.9f;
                     Raylib.DrawCubeV(
-                        origin + new Vector3(x, y + fill * 0.5f, 0.04f),
-                        new Vector3(cell * 0.86f, fill, 0.08f),
+                        new Vector3(x, 0.32f + columnH * 0.5f, z),
+                        new Vector3(0.62f, columnH, 0.62f),
                         wash);
+                    Raylib.DrawCubeWiresV(
+                        new Vector3(x, 0.32f + columnH * 0.5f, z),
+                        new Vector3(0.62f, columnH, 0.62f),
+                        Raylib.Fade(Color.White, 0.35f));
                 }
 
                 float mag = (float)value.Magnitude;
-                float radius = mag * cell * 0.42f;
-                if (radius > 0.04f)
+                if (mag > 0.04f)
                 {
-                    Vector3 center = origin + new Vector3(x, y + cell * 0.5f, 0.12f);
+                    float radius = 0.22f + mag * 0.42f;
+                    float lift = 0.32f + columnH + radius;
+                    Vector3 center = new(x, lift, z);
                     Raylib.DrawSphere(center, radius, disk);
+                    Raylib.DrawSphereWires(center, radius, 10, 10, edge);
                 }
             }
         }
@@ -700,9 +727,8 @@ public sealed class StateVisualizer
         {
             for (int column = 0; column < columns; column++)
             {
-                _jointLabels.Add((
-                    origin + new Vector3((column + 0.5f) * cell, -0.05f, 0.1f),
-                    CircuitGrid.AxisLabel(column, colBits)));
+                float x = anchor.X + (column - (columns - 1) * 0.5f) * pitchX;
+                _jointLabels.Add((new Vector3(x, 0.05f, z0 - 0.85f), CircuitGrid.AxisLabel(column, colBits)));
             }
         }
 
@@ -710,9 +736,9 @@ public sealed class StateVisualizer
         {
             for (int row = 0; row < rows; row++)
             {
-                _jointLabels.Add((
-                    origin + new Vector3(width + 0.05f, height - (row + 0.5f) * cell, 0.1f),
-                    CircuitGrid.AxisLabel(row, rowBits)));
+                float z = z0 + row * pitchZ;
+                float x = anchor.X + (columns - 1) * 0.5f * pitchX + 0.85f;
+                _jointLabels.Add((new Vector3(x, 0.7f, z), CircuitGrid.AxisLabel(row, rowBits)));
             }
         }
     }

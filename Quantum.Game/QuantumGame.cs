@@ -57,6 +57,12 @@ public sealed class QuantumGame : GameBase
             {
                 _circuit.PlaceMeasure();
             }
+
+            if (string.Equals(Environment.GetEnvironmentVariable("QUANTUM_HIDE_GRID"), "1", StringComparison.Ordinal) &&
+                _circuit.GridShown)
+            {
+                _circuit.ToggleGrid();
+            }
         }
 
         if (int.TryParse(Environment.GetEnvironmentVariable("QUANTUM_START_STEP"), out int step) &&
