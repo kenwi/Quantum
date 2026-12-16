@@ -33,7 +33,7 @@ internal static class UiFrame
         string HotkeyLine2);
 
     public const string Hotkeys =
-        "I explain   H help   F clean 3D   SPACE pause   [ ] step   +/- zoom   Tab wire   X/Y/Z/M gates   Esc quit";
+        "I explain   H help   F clean 3D   SPACE pause   Arrows look   Shift+Up/Down closer/farther   [ ] step   +/- zoom   Tab wire   X/Y/Z/M gates   Esc quit";
 
     public static Metrics Measure(int qubitCount) => Measure(qubitCount, circuit: false);
 

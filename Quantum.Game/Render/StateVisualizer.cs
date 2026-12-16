@@ -14,6 +14,7 @@ public sealed class StateVisualizer
     private float _orbitYaw = 38f;
     private float _orbitPitch = 28f;
     private float _orbitDistance = 10.2f;
+    private float _distanceNudge;
     private bool _autoOrbit = true;
     private Camera3D _camera;
     private HoverTarget? _hover;
@@ -40,7 +41,13 @@ public sealed class StateVisualizer
         // Keep the view steady while reading a tooltip.
         if (_autoOrbit && _hover is null)
         {
-            if (circuitColumns == 0)
+            if (circuitColumns > 0)
+            {
+                // Hold the usual three-quarter angle so both wires stay visible in depth.
+                float yawDelta = 38f - _orbitYaw;
+                _orbitYaw += yawDelta * (1f - MathF.Exp(-3f * deltaTime));
+            }
+            else
             {
                 _orbitYaw += deltaTime * 12f;
                 if (_orbitYaw >= 360f)
@@ -51,12 +58,12 @@ public sealed class StateVisualizer
         }
 
         // Extra distance when a second sphere would otherwise crop the arrow and the column.
-        // A circuit row needs still more room so every column stays in frame.
-        if (circuitColumns == 0)
-        {
-            float targetDistance = 10.2f + Math.Max(0, qubitCount - 1) * 3.4f;
-            _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
-        }
+        // The circuit grid is wider, so the same orbit sits farther back.
+        float targetDistance = circuitColumns > 0
+            ? 26f + Math.Max(0, circuitColumns - 1) * 2.4f
+            : 10.2f + Math.Max(0, qubitCount - 1) * 3.4f;
+        targetDistance += _distanceNudge;
+        _orbitDistance = Lerp(_orbitDistance, targetDistance, 1f - MathF.Exp(-3f * deltaTime));
 
         if (Raylib.IsKeyDown(KeyboardKey.Left))
         {
@@ -70,22 +77,31 @@ public sealed class StateVisualizer
             _orbitYaw += deltaTime * 60f;
         }
 
-        bool pitching = Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.Down);
-        if (Raylib.IsKeyDown(KeyboardKey.Up))
+        bool shift = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
+        bool up = Raylib.IsKeyDown(KeyboardKey.Up);
+        bool down = Raylib.IsKeyDown(KeyboardKey.Down);
+        if (shift && (up || down))
+        {
+            float step = deltaTime * 14f;
+            _distanceNudge = Math.Clamp(_distanceNudge + (down ? step : -step), -18f, 48f);
+        }
+        else if (up)
         {
             _autoOrbit = false;
             _orbitPitch = Math.Clamp(_orbitPitch - deltaTime * 40f, 8f, 80f);
         }
-
-        if (Raylib.IsKeyDown(KeyboardKey.Down))
+        else if (down)
         {
             _autoOrbit = false;
             _orbitPitch = Math.Clamp(_orbitPitch + deltaTime * 40f, 8f, 80f);
         }
 
-        if (!pitching && circuitColumns == 0)
+        bool pitching = !shift && (up || down);
+
+        if (!pitching)
         {
-            _orbitPitch = Lerp(_orbitPitch, 28f, 1f - MathF.Exp(-3f * deltaTime));
+            float targetPitch = circuitColumns > 0 ? 36f : 28f;
+            _orbitPitch = Lerp(_orbitPitch, targetPitch, 1f - MathF.Exp(-3f * deltaTime));
         }
 
         if (Raylib.IsKeyPressed(KeyboardKey.O))
@@ -93,37 +109,15 @@ public sealed class StateVisualizer
             _autoOrbit = !_autoOrbit;
         }
 
-        Vector3 focus;
-        Vector3 cameraPos;
-        Vector3 up;
-        float fov;
-        CameraProjection projection;
-        if (circuitColumns > 0)
-        {
-            // Straight down on the flat grid. Orthographic so the columns do not recede.
-            float span = Math.Max(0, circuitColumns - 1) * QubitLayout.SlotSpacing;
-            focus = new Vector3(1.1f, QubitLayout.SphereRadius, 0f);
-            cameraPos = focus + new Vector3(0f, 24f, 0f);
-            up = -Vector3.UnitZ;
-            fov = Math.Max(12f, span / 1.35f + 4f);
-            projection = CameraProjection.Orthographic;
-        }
-        else
-        {
-            focus = new Vector3(0f, 1.1f, 0f);
-            cameraPos = OrbitPosition(focus, _orbitDistance, _orbitYaw, _orbitPitch);
-            up = Vector3.UnitY;
-            fov = 42f;
-            projection = CameraProjection.Perspective;
-        }
-
+        Vector3 focus = new(0f, 1.1f, 0f);
+        Vector3 cameraPos = OrbitPosition(focus, _orbitDistance, _orbitYaw, _orbitPitch);
         _camera = new Camera3D
         {
             Position = cameraPos,
             Target = focus,
-            Up = up,
-            FovY = fov,
-            Projection = projection,
+            Up = Vector3.UnitY,
+            FovY = 42f,
+            Projection = CameraProjection.Perspective,
         };
 
         List<HoverTarget> targets = scene.CircuitColumns is { Count: > 0 }

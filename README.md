@@ -97,6 +97,7 @@ Shared scrollable popup (ELI5 or Help): mouse wheel, Up/Down (or J/K), PgUp/PgDn
 |-------|--------|
 | O | Toggle auto-orbit |
 | Arrow keys | Look around |
+| Shift+Up / Shift+Down | Move the camera closer or farther |
 | F / HUD chip | Hide or show 2D HUD + hover tips (clean 3D view) |
 | `+` / `-` (or keypad) | Scale UI content (45%-200%). The HUD texture always stretches over the full window |
 | Ctrl+0 | Reset UI content scale to the default (65%) |
