@@ -667,10 +667,7 @@ public sealed class ExampleTour
                 Subtitle = "The sure 0 state",
                 Explanation = "alpha=1, beta=0. Arrow straight up (called +Z). P(0)=1.",
                 Eli5 =
-                    "A qubit can be a sure 0 or a sure 1, like a bit that is definitely 0 or definitely 1. " +
-                    "Here it is sure 0. The arrow on the sphere points straight up. The arrow stays on the surface.\n\n" +
-                    "If you measure now, you always get 0. The tall blue column is that certainty.\n\n" +
-                    "Drag the theta slider from the left (arrow up, sure 0) toward the right (arrow down, sure 1).",
+                    "This is sure 0, like a bit that is definitely 0. The arrow points straight up. The tall blue column is the chance of 0, and it is full, so M always returns 0. There is no pink column, because the chance of 1 is zero. The panel line P0 matches that blue column. Ignore P(+) on this slide. It is a different question, answered later, and here it reads one half even though M is certain. Drag theta from the left (arrow up) toward the right (arrow down) to tip the arrow toward sure 1.",
                 HoldSeconds = 12f,
                 OnEnter = () => SetLive(("q0", Qubit.Zero, null)),
             },
@@ -680,7 +677,7 @@ public sealed class ExampleTour
                 Subtitle = "The sure 1 state",
                 Explanation = "alpha=0, beta=1. Arrow straight down. P(1)=1.",
                 Eli5 =
-                    "Same idea, now sure 1. The arrow points straight down. Measure and you always get 1.",
+                    "This is sure 1. The arrow points straight down. The pink column is full, so M always returns 1. There is no blue column. Trust P1 on the panel, not P(+). P(+) is one half here and is not the question M asks.",
                 HoldSeconds = 12f,
                 OnEnter = () => SetLive(("q0", Qubit.One, null)),
             },
@@ -690,10 +687,7 @@ public sealed class ExampleTour
                 Subtitle = "One Hadamard, far side of the equator",
                 Explanation = "H|1> = (|0>-|1>)/sqrt(2). Arrow on -X. Columns still equal.",
                 Eli5 =
-                    "Sure 1 was the previous picture. One Hadamard moves that arrow to the far side of the equator. " +
-                    "The columns are equal, so a measurement is still fifty-fifty. " +
-                    "The minus sign is why this arrow is not on the red +X cap. " +
-                    "Press H once more and the next slide's landing appears: sure 1 again.",
+                    "The previous slide was sure 1, arrow down. One Hadamard moved it onto the equator, on the opposite side from the red cap. The blue and pink columns are the same height. M now returns 0 or 1 with equal chance. That is new. Sure 1 was certain. The minus sign is why the arrow is opposite the red cap rather than on it. Press the on-screen H button once and the arrow travels back down to sure 1. Press H again and it returns to this equator. The H key opens Help. The next slide is that down-arrow result, prepared for you.",
                 HoldSeconds = 14f,
                 OnEnter = () => SetLive(("H|1>", Qubit.One.Apply(Hadamard.Instance), "H")),
             },
@@ -703,9 +697,7 @@ public sealed class ExampleTour
                 Subtitle = "The path returns to sure 1",
                 Explanation = "The second H undoes the first. Arrow down, same as sure 1.",
                 Eli5 =
-                    "This is the landing, after you have seen the middle. Two Hadamards bring sure 1 back to sure 1. " +
-                    "The previous slide was that middle: arrow on the far equator, columns still equal. " +
-                    "Press H here to go out to that middle. Press H again and the arrow comes back down.",
+                    "This picture is sure 1 again, arrow down, pink column full. It looks like the sure-1 slide because two Hadamards undo each other. The previous slide was the halfway point: arrow on the equator, opposite the red cap, columns equal. Press the on-screen H button to go back to that halfway arrow. Press H again and the arrow comes down. You are not stuck. The gate undoes itself.",
                 HoldSeconds = 16f,
                 OnEnter = () => SetLive(("H H|1>", Qubit.One.Apply(Hadamard.Instance).Apply(Hadamard.Instance), null)),
             },
@@ -715,8 +707,7 @@ public sealed class ExampleTour
                 Subtitle = "Quantum NOT",
                 Explanation = "X swaps the two amplitudes. Sure 0 and sure 1 trade places.",
                 Eli5 =
-                    "This picture is already the result: sure 1, arrow down. Press the X button and the arrow travels on the sphere back to sure 0. " +
-                    "It stays on the surface the whole way. Press X again and it comes back down.",
+                    "This picture is already after X: sure 1, arrow down, pink column full. Press X and the arrow travels up to sure 0. Press X again and it comes back down. On a sure 0 or a sure 1, that swap is the whole effect. On a later slide the arrow points along the red cap and the columns are equal. X leaves that arrow where it is. The button is not broken.",
                 HoldSeconds = 14f,
                 OnEnter = () => SetLive(("after X", Qubit.Zero.Apply(PauliX.Instance), "X")),
             },
@@ -726,14 +717,7 @@ public sealed class ExampleTour
                 Subtitle = "Equal superposition",
                 Explanation = "H|0> = (|0>+|1>)/sqrt(2). Bloch vector on +X. Born: P(0)=P(1)=1/2.",
                 Eli5 =
-                    "Hadamard turns sure 0 into a fair mix of 0 and 1. The arrow lies on the equator. " +
-                    "The two columns are the same height, so a measurement is fifty-fifty. " +
-                    "Both chances are really in the state. The sphere is not hiding a finished 0 or 1. " +
-                    "Only the M button picks one and replaces the mix with that sure state. " +
-                    "Reload starts you on the equator. Press the H button once and the arrow goes straight up, back to sure 0. " +
-                    "Press H again and you return to this fifty-fifty picture. Use the on-screen H button. The H key opens Help.\n\n" +
-                    "While the mix is live, drag phi to spin the tip around the equator without changing the column heights. " +
-                    "Phi does this only away from the poles. If the arrow is straight up or straight down, phi has nothing to spin.",
+                    "Hadamard turns sure 0 into a fair mix of 0 and 1. The arrow lies on the red cap, on the equator. The blue and pink columns are the same height. P0 and P1 are both one half, so M returns 0 or 1 with equal chance. P(+) on the panel is 1 because the arrow points along the red cap. That is a different question. M does not ask it. Both chances are really in the state. Nothing is hiding a finished 0 or 1 until you press M. The numbers by the label are many practice draws. They should come out near half and half. The Shots button rolls them again and does not collapse the arrow. Reload starts you on this equator. Press the on-screen H button once and the arrow goes straight up to sure 0. Press H again and you return here. The H key opens Help. Drag phi to walk the arrow around the equator. The columns stay equal. Phi does nothing when the arrow is straight up or straight down.",
                 HoldSeconds = 16f,
                 OnEnter = () =>
                 {
@@ -747,10 +731,7 @@ public sealed class ExampleTour
                 Subtitle = "The fair mix and the collapsed result",
                 Explanation = "Left is the mix. Right is one frozen draw: sure 1. Press M on the left to collapse it.",
                 Eli5 =
-                    "Collapse is a change, so both pictures are on screen. " +
-                    "The left arrow lies on the equator and the columns are equal. " +
-                    "The right arrow is down and only the pink column is left. That is one draw, and this seed always draws 1. " +
-                    "Press M while the left wire is selected and that mix snaps to a pole. The right wire stays the frozen example.",
+                    "Both pictures are here so you can see the change. Left, labeled before: the arrow is on the equator and the columns are equal. That mix is still live. Right, labeled after: one finished draw. The arrow is down and only the pink column remains. This saved draw is always 1, so Reload will not show a 0. Tab to the left wire and press M to collapse that mix yourself. The arrow goes straight up or straight down, and it will not always be 1. The right wire stays the saved example.",
                 HoldSeconds = 16f,
                 OnEnter = () =>
                 {
@@ -766,10 +747,7 @@ public sealed class ExampleTour
                 Subtitle = "P(0) = 0.75 and P(1) = 0.25",
                 Explanation = "The arrow sits between the pole and the equator. Blue is three times pink.",
                 Eli5 =
-                    "A qubit is not only sure 0, sure 1, or a fair coin. " +
-                    "Here the blue column is three times the pink one, so 0 is the more common result. " +
-                    "The tally beside the columns is many fresh draws of this same state. " +
-                    "One draw can still be 1. The tall column is the long run.",
+                    "The arrow sits partway between straight up and the equator. The blue column is three times the pink one: chance of 0 is 3/4, chance of 1 is 1/4. A single press of M can still return 1. The numbers by the label count many fresh draws of this same state. More of them should be 0. The Shots button rolls that count again. The arrow on the sphere does not collapse when you do.",
                 HoldSeconds = 16f,
                 OnEnter = () =>
                 {
@@ -783,10 +761,7 @@ public sealed class ExampleTour
                 Subtitle = "Same columns, opposite arrows",
                 Explanation = "P(+) is 1 on the left and 0 on the right. P(0) is one half on both.",
                 Eli5 =
-                    "Both wires are fair mixes, so the computational columns match. " +
-                    "P(+) is the chance of the plus outcome. It is 1 for the arrow on +X and 0 for the arrow on -X. " +
-                    "Phase does change a measurement. It changes this one, not the 0-and-1 columns. " +
-                    "Tab selects a wire. Drag phi and that arrow walks the equator.",
+                    "Both arrows are fair mixes. The blue and pink columns match, and P0 is one half on both, so M is fifty-fifty either way. Look at P(+) on the panel. It is 1 for the arrow on the red cap and 0 for the arrow on the opposite side. That is the measurement phase does change. Tab picks a wire. Drag phi and that arrow walks around the equator. The other arrow stays put. The columns stay equal the whole way.",
                 HoldSeconds = 16f,
                 OnEnter = () => SetLive(("|+>", Qubit.Plus, null), ("|->", Qubit.Minus, null)),
             },
@@ -796,9 +771,7 @@ public sealed class ExampleTour
                 Subtitle = "H on |+> and H on |->",
                 Explanation = "Left lands on sure 0. Right lands on sure 1. Faded columns are the mix before H.",
                 Eli5 =
-                    "Same column heights, opposite arrows, and Hadamard sends them to opposite poles. " +
-                    "The faded pair behind each result is the fifty-fifty mix that was there before the gate. " +
-                    "The solid column is where that mix landed. Phase was the whole difference.",
+                    "Both sides started as fair mixes, same column heights, arrows on opposite sides of the equator. Hadamard sent them to opposite poles. Left: the arrow is now straight up, sure 0. Right: the arrow is now straight down, sure 1. The faint columns are the fifty-fifty chances from before the gate. The solid column is the sure result after it. The side the arrow started on is the whole difference.",
                 HoldSeconds = 18f,
                 OnEnter = () =>
                 {
@@ -813,9 +786,7 @@ public sealed class ExampleTour
                 Subtitle = "A phase flip",
                 Explanation = "Z sends +X to -X. The columns stay equal.",
                 Eli5 =
-                    "X does not move a fair mix that already points along the red axis. Z does. " +
-                    "The arrow goes from the red +X cap to the opposite side, and the columns do not change height. " +
-                    "That is a phase flip. Press Z to watch the arrow travel on the sphere.",
+                    "X does not move an arrow that already lies on the red cap. Z does. This picture is already the result: the arrow is opposite the red cap, and the columns are still equal height. Press Z and the arrow travels back to the red cap. Press Z again and it returns to this side. The columns never change height. Z flips the side. It does not flip the chances.",
                 HoldSeconds = 14f,
                 OnEnter = () => SetLive(("Z|+>", Qubit.Plus.Apply(PauliZ.Instance), "Z")),
             },
@@ -825,9 +796,7 @@ public sealed class ExampleTour
                 Subtitle = "An imaginary amplitude",
                 Explanation = "Y|0> = i|1>. The arrow is still sure 1. i on the only amplitude is global phase.",
                 Eli5 =
-                    "Y is the third Pauli. Y on sure 0 produces i times sure 1. " +
-                    "The arrow does not go to the green axis. With only one amplitude, i is a global phase, so the arrow matches sure 1. " +
-                    "The pink ring sits at a right angle because of that factor i. The green axis is the next slide.",
+                    "Y on sure 0 ends at sure 1. The arrow points straight down, the pink column is full, and this picture matches the sure-1 slide. It does not point along the green axis. The pink ring is turned, and that turn is the extra factor. With only one column showing, a turn of its ring does not move the arrow. The green axis needs a fair mix, with both columns present. That is the next slide.",
                 HoldSeconds = 16f,
                 OnEnter = () => SetLive(("Y|0>", Qubit.Zero.Apply(PauliY.Instance), "Y")),
             },
@@ -837,9 +806,7 @@ public sealed class ExampleTour
                 Subtitle = "The green axis",
                 Explanation = "(|0> + i|1>) / sqrt(2). Columns equal. The beta ring is at a right angle.",
                 Eli5 =
-                    "This fair mix is not on the red axis. The arrow points along the green axis, which is the imaginary direction. " +
-                    "The columns are still equal. The ring on beta sits a quarter turn from the ring on alpha. " +
-                    "Phase is a place on the sphere, not only a minus sign.",
+                    "This is another fair mix. The columns are equal, so M is still fifty-fifty. The arrow is not on the red cap. It lies on the green axis: toward you, or away from you, depending on the camera. The ring over the pink column sits a quarter turn away from the ring over the blue column. Phase here is a place on the sphere, not only a minus sign on the red axis. Drag phi to walk off this axis. The columns stay equal.",
                 HoldSeconds = 16f,
                 OnEnter = () => SetLive(("|+i>", Qubit.PlusI, null)),
             },
@@ -849,9 +816,7 @@ public sealed class ExampleTour
                 Subtitle = "Both amplitudes times i",
                 Explanation = "The rings turn together. The arrow and the columns do not move.",
                 Eli5 =
-                    "The rings and the arrow are not the same fact. " +
-                    "This state is |+> multiplied by i, so both rings have turned by a right angle and the arrow is still on +X. " +
-                    "Press Phase to multiply by i again. A shared twist is invisible on the sphere and visible on the rings.",
+                    "The arrow is still on the red cap. The columns are still equal. Both rings have turned by a quarter turn together. Press Phase and both rings turn again. The arrow does not move, and the columns do not change. A turn that hits both rings the same way is not a new state. A turn that hits only one ring is. That second kind is what moved the arrow on the earlier slides.",
                 HoldSeconds = 16f,
                 OnEnter = () => SetLive(("i|+>", Qubit.Plus.WithGlobalPhase(new Complex(0, 1)), null)),
             },
@@ -861,9 +826,7 @@ public sealed class ExampleTour
                 Subtitle = "Four bars for a product",
                 Explanation = "q0 is H|0>, q1 is |1>. Bars: P(00)=0, P(01)=1/2, P(10)=0, P(11)=1/2.",
                 Eli5 =
-                    "Two spheres show two separate coins. The four bars show the pair. " +
-                    "q0 is a fair mix and q1 is sure 1, so the pair is never 00 or 10, and 01 and 11 each have chance one half. " +
-                    "Those bars are what an entangled state will break. Press CX to tangle this pair.",
+                    "Each sphere is still its own state. q0, the first wire, is a fair mix. q1, the second wire, is sure 1. The four bars are the chances for the pair, written as first wire then second wire. 00 and 10 are zero, because the second wire is never 0. 01 and 11 are each one half. The bars multiply: fair chance on the first wire, times a sure 1 on the second. Press CX to entangle them. CX uses the selected wire as the control and flips the other wire where the control is 1. The bars change, and they will not match the next slide. The next slide is a new pair, prepared as 00 or 11.",
                 HoldSeconds = 18f,
                 OnEnter = () => SetPair(
                     "q[0]",
@@ -879,10 +842,7 @@ public sealed class ExampleTour
                 Subtitle = "(|00> + |11>) / sqrt(2)",
                 Explanation = "Bars are 1/2, 0, 0, 1/2. The spheres have no arrow. Measuring one wire sets the other.",
                 Eli5 =
-                    "This pair does not factor into two arrows, so each sphere is drawn without one. " +
-                    "The bars are 1/2, 0, 0, 1/2: the bits match, and each match is equally likely. " +
-                    "Press M. The measured wire becomes sure, and the other wire collapses to the same bit. " +
-                    "That is the whole lesson. Teleportation and search come later.",
+                    "These two wires do not have arrows. Equal columns on a sphere would be a fair mix with a direction. This pair has the chances and no direction of its own, so the arrow is left off. Read the four bars as first wire, then second wire: 00 is one half, 01 is zero, 10 is zero, 11 is one half. The bits agree, and each agreeing pair is equally likely. They are not two separate fair mixes. Those would light all four bars. Tab to a wire and press M. That wire becomes sure 0 or sure 1, and the other wire becomes the same sure bit. Press M again only after Reload. A second press is measuring a sure bit, not the pair.",
                 HoldSeconds = 18f,
                 OnEnter = () => SetBell(),
             },
