@@ -148,6 +148,14 @@ public sealed class StateVisualizer
                 _hover = picked;
             }
         }
+
+        if (!string.IsNullOrWhiteSpace(ForceHoverKind) && _hover is { } shown)
+        {
+            Vector2 screen = Raylib.GetWorldToScreen(shown.Center, _camera);
+            File.WriteAllText(
+                "/tmp/quantum-hover-at.txt",
+                $"{screen.X.ToString(System.Globalization.CultureInfo.InvariantCulture)} {screen.Y.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        }
     }
 
     private HoverTarget? HoldCircuitTip(HoverTarget? picked, float deltaTime)
@@ -284,7 +292,7 @@ public sealed class StateVisualizer
                 Vector3 center = slot + new Vector3(0f, QubitLayout.SphereRadius + 0.35f, 0f);
                 targets.Add(new HoverTarget(
                     HoverKind.BlochSphere,
-                    mark.Label,
+                    mark.View.Label,
                     mark.Tip,
                     center,
                     QubitLayout.SphereRadius,

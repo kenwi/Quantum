@@ -241,7 +241,7 @@ public sealed class CircuitGrid
                     column,
                     sphere,
                     label,
-                    TipOf(op, wire),
+                    sphere ? StateOf(state, wire) : TipOf(op, wire),
                     ViewOf(state, wire, $"q{wire}")));
             }
         }
@@ -429,6 +429,21 @@ public sealed class CircuitGrid
         Op.Sphere => "sphere",
         _ => "",
     };
+
+    private string StateOf(Complex[] amp, int wire)
+    {
+        (double x, double y, double z) = BlochOf(amp, wire);
+        double p0 = (1 + z) * 0.5;
+        string chances = $"P(0)={p0:0.000}  P(1)={1 - p0:0.000}";
+        double length = Math.Sqrt(x * x + y * y + z * z);
+        if (length < 0.97)
+        {
+            return $"Mixed. {chances}\nBloch ({x:0.00}, {y:0.00}, {z:0.00})";
+        }
+
+        Qubit qubit = Qubit.FromBloch(Math.Acos(Math.Clamp(z, -1, 1)), Math.Atan2(y, x));
+        return $"{qubit}\n{chances}";
+    }
 
     private static string TipOf(Op op, int wire) => op switch
     {
