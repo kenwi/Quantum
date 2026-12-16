@@ -367,6 +367,11 @@ public sealed class StateVisualizer
 
     private void DrawAmplitudeColumns(Vector3 origin, QubitView view, int wire)
     {
+        if (view.HideColumns)
+        {
+            return;
+        }
+
         const float maxHeight = 2.1f;
         const float width = 0.28f;
         const float depth = 0.28f;

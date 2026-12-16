@@ -205,6 +205,7 @@ public sealed class CircuitGrid
                 Qubit = wire == 0 ? q0 : q1,
                 GateBadge = Badge(wire),
                 Mixed = mixed,
+                HideColumns = mixed,
                 Column0 = column0,
                 Column1 = column1,
             });

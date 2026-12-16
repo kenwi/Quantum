@@ -202,7 +202,7 @@ internal sealed class CircuitPanel
         int labelW = 28;
         int gridTop = y + btnH + 10;
         int gridBottom = (int)_band.Y + (int)_band.Height - 8;
-        int chanceH = compact ? 22 : 28;
+        int chanceH = compact ? 36 : 46;
         int cellGap = 6;
         int colGap = 8;
         int availableH = Math.Max(48, gridBottom - gridTop - chanceH - 6);
@@ -225,7 +225,7 @@ internal sealed class CircuitPanel
             }
 
             int barsY = gridTop + CircuitGrid.Wires * (cellH + cellGap);
-            _chance[column] = new Rectangle(colX, barsY, colW, chanceH);
+            _chance[column] = new Rectangle(colX, barsY, gateW, chanceH);
         }
     }
 
@@ -298,21 +298,29 @@ internal sealed class CircuitPanel
 
     private static void DrawChances(Rectangle rect, CircuitGrid.ColumnReadout readout)
     {
+        // Slots stay under this column's gate: 00, 01, 10, 11. Empty slots stay dark.
         double[] chances = [readout.P00, readout.P01, readout.P10, readout.P11];
+        string[] names = ["00", "01", "10", "11"];
+        int label = rect.Width >= 64 ? 11 : 0;
         float gap = 2f;
         float barW = (rect.Width - gap * 3f) / 4f;
+        float barArea = rect.Height - label - 2;
         for (int i = 0; i < 4; i++)
         {
-            float h = (float)chances[i] * rect.Height;
             float x = rect.X + i * (barW + gap);
-            Color fill = i is 0 or 3 ? Palette.Amp0 : Palette.Amp1;
-            if (h < 1.5f)
+            Raylib.DrawRectangle((int)x, (int)rect.Y, Math.Max(1, (int)barW), (int)barArea, new Color(28, 32, 44, 255));
+            float h = (float)chances[i] * barArea;
+            if (h >= 1.5f)
             {
-                Raylib.DrawRectangle((int)x, (int)(rect.Y + rect.Height - 1), Math.Max(1, (int)barW), 1, Palette.Grid);
-                continue;
+                Color fill = i is 0 or 3 ? Palette.Amp0 : Palette.Amp1;
+                Raylib.DrawRectangle((int)x, (int)(rect.Y + barArea - h), Math.Max(1, (int)barW), (int)h, fill);
             }
 
-            Raylib.DrawRectangle((int)x, (int)(rect.Y + rect.Height - h), Math.Max(1, (int)barW), (int)h, fill);
+            if (label > 0)
+            {
+                int tw = UiType.Width(names[i], label);
+                UiType.Draw(names[i], (int)(x + (barW - tw) * 0.5f), (int)(rect.Y + barArea + 1), label, Palette.Dim);
+            }
         }
     }
 

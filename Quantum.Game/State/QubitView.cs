@@ -20,6 +20,9 @@ public sealed class QubitView
     /// <summary>Reduced mixed wire: no arrow and no phase rings. Columns use the overrides.</summary>
     public bool Mixed { get; init; }
 
+    /// <summary>Skip the per-wire chance columns. The pair bars already show 00, 01, 10, and 11.</summary>
+    public bool HideColumns { get; init; }
+
     public double? Column0 { get; init; }
     public double? Column1 { get; init; }
 
