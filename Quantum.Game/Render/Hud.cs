@@ -67,6 +67,7 @@ internal static class Hud
             Palette.Accent,
             UiFace.Regular);
         UiType.Draw(mode, width - frame.Margin - modeW + 8, subY, frame.SubSize, scene.Paused ? Palette.State : Palette.Accent);
+        DrawRecipe(scene, frame, subY + frame.SubSize + 8);
 
         string footer = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? scene.Explanation : scene.OutcomeNote;
         Color footerColor = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? Palette.Body : Palette.Accent;
@@ -113,6 +114,30 @@ internal static class Hud
         if (!scene.ShowEli5 && !scene.ShowHelp && !OverChrome(uiMouse, frame))
         {
             DrawMouseMarker(uiMouse, hover is not null);
+        }
+    }
+
+    private static void DrawRecipe(SceneState scene, UiFrame.Metrics frame, int y)
+    {
+        if (scene.Recipe.Count == 0)
+        {
+            return;
+        }
+
+        int x = frame.Margin;
+        int right = (int)frame.Live.X - 12;
+        foreach (string gate in scene.Recipe)
+        {
+            int tw = Math.Max(28, UiType.Width(gate, 16) + 16);
+            if (x + tw > right)
+            {
+                break;
+            }
+
+            Raylib.DrawRectangle(x, y, tw, 26, Palette.Tooltip);
+            Raylib.DrawRectangleLines(x, y, tw, 26, Palette.Accent);
+            UiType.Draw(gate, x + 8, y + 4, 16, Palette.Title);
+            x += tw + 8;
         }
     }
 

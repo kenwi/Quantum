@@ -30,6 +30,15 @@ public sealed class SceneState
     /// <summary>P(00), P(01), P(10), P(11) when a two-qubit vector is on screen.</summary>
     public double[]? Joint { get; init; }
 
+    /// <summary>First wire index the joint bars belong to.</summary>
+    public int JointWire { get; init; }
+
+    /// <summary>How many draws landed on 00, 01, 10, and 11.</summary>
+    public int[]? PairCounts { get; init; }
+
+    /// <summary>Gates that prepared the picture, left to right.</summary>
+    public IReadOnlyList<string> Recipe { get; init; } = [];
+
     public bool ShowShots { get; init; }
     public int ShotWire { get; init; }
     public int Shot0 { get; init; }

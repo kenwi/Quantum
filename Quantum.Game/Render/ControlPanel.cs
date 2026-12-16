@@ -27,7 +27,9 @@ internal sealed class ControlPanel
     private Rectangle _btnY;
     private Rectangle _btnZ;
     private Rectangle _btnH;
+    private Rectangle _btnS;
     private Rectangle _btnM;
+    private Rectangle _btnRed;
     private Rectangle _btnShots;
     private Rectangle _btnPhase;
     private Rectangle _btnCnot;
@@ -163,6 +165,13 @@ internal sealed class ControlPanel
             return;
         }
 
+        if (Contains(_btnS, uiMouse))
+        {
+            WantsMouse = true;
+            tour.ApplyGate(PhaseS.Instance);
+            return;
+        }
+
         if (Contains(_btnShots, uiMouse))
         {
             WantsMouse = true;
@@ -174,6 +183,13 @@ internal sealed class ControlPanel
         {
             WantsMouse = true;
             tour.ApplyGlobalPhase();
+            return;
+        }
+
+        if (Contains(_btnRed, uiMouse))
+        {
+            WantsMouse = true;
+            tour.AskRedAxis();
             return;
         }
 
@@ -260,10 +276,12 @@ internal sealed class ControlPanel
         DrawButton(_btnY, "Y");
         DrawButton(_btnZ, "Z");
         DrawButton(_btnH, "H");
+        DrawButton(_btnS, "S");
         DrawButton(_btnM, "M");
         DrawButton(_btnShots, "Shots");
         DrawButton(_btnPhase, "Phase");
         DrawButton(_btnCnot, "CX");
+        DrawButton(_btnRed, "Red");
         DrawButton(_btnReload, "Reload");
         DrawTip(frame);
     }
@@ -321,6 +339,8 @@ internal sealed class ControlPanel
             ("y", _btnY, "Pauli-Y. Sure 0 ends at sure 1. The ring turns. The arrow does not go green."),
             ("z", _btnZ, "Pauli-Z. The arrow flips to the other side. Column heights stay."),
             ("h", _btnH, "Hadamard on the selected wire. The H key opens Help, not this gate."),
+            ("s", _btnS, "Quarter turn around Z. On a fair mix the arrow walks onto the green axis."),
+            ("red", _btnRed, "Ask both wires the red-axis question. On a Bell pair the answers agree."),
             ("m", _btnM, "Measure the selected wire. A mix becomes sure 0 or sure 1."),
             ("shots", _btnShots, "Count many draws of this state. The arrow does not collapse."),
             ("phase", _btnPhase, "Turn both rings by the same amount. The arrow stays put."),
@@ -440,18 +460,20 @@ internal sealed class ControlPanel
             }
         }
 
-        int cell = (w - gateGap * 3) / 4;
+        int cell = (w - gateGap * 4) / 5;
         _btnX = new Rectangle(x, gateY, cell, btnH);
         _btnY = new Rectangle(x + (cell + gateGap), gateY, cell, btnH);
         _btnZ = new Rectangle(x + (cell + gateGap) * 2, gateY, cell, btnH);
-        _btnH = new Rectangle(x + (cell + gateGap) * 3, gateY, w - (cell + gateGap) * 3, btnH);
+        _btnH = new Rectangle(x + (cell + gateGap) * 3, gateY, cell, btnH);
+        _btnS = new Rectangle(x + (cell + gateGap) * 4, gateY, w - (cell + gateGap) * 4, btnH);
 
-        int cell2 = (w - gateGap * 4) / 5;
+        int cell2 = (w - gateGap * 5) / 6;
         _btnM = new Rectangle(x, row2Y, cell2, btnH);
         _btnShots = new Rectangle(x + (cell2 + gateGap), row2Y, cell2, btnH);
         _btnPhase = new Rectangle(x + (cell2 + gateGap) * 2, row2Y, cell2, btnH);
         _btnCnot = new Rectangle(x + (cell2 + gateGap) * 3, row2Y, cell2, btnH);
-        _btnReload = new Rectangle(x + (cell2 + gateGap) * 4, row2Y, w - (cell2 + gateGap) * 4, btnH);
+        _btnRed = new Rectangle(x + (cell2 + gateGap) * 4, row2Y, cell2, btnH);
+        _btnReload = new Rectangle(x + (cell2 + gateGap) * 5, row2Y, w - (cell2 + gateGap) * 5, btnH);
     }
 
     private static void DrawSlider(Rectangle track, string label, float t01, string value)
