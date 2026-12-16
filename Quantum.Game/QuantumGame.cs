@@ -1,4 +1,5 @@
 using System.Numerics;
+using Quantum.Circuit;
 using Quantum.Demos;
 using Quantum.Gates;
 using Quantum.Render;
@@ -19,11 +20,18 @@ public sealed class QuantumGame : GameBase
     private readonly StateVisualizer _visualizer = new();
     private readonly UiCanvas _ui = new();
     private readonly ControlPanel _controls = new();
+    private readonly CircuitGrid _circuit = new();
+    private readonly CircuitPanel _circuitPanel;
     private readonly ScrollPopup _popup = new();
     private float _screenshotTimer = -1f;
     private bool _quitAfterScreenshot;
     private string? _screenshotPath;
     private float _uiScaleToast;
+
+    public QuantumGame()
+    {
+        _circuitPanel = new CircuitPanel(_circuit);
+    }
 
     protected override void OnInitialize()
     {
@@ -32,6 +40,34 @@ public sealed class QuantumGame : GameBase
         Context.Log.Info(
             $"Quantum ready - UI design {UiCanvas.DesignWidth}x{UiCanvas.DesignHeight}, " +
             "manual tour + live Bloch edits.");
+
+        string? circuitMode = Environment.GetEnvironmentVariable("QUANTUM_CIRCUIT");
+        if (circuitMode is "bell" or "open" or "placed" or "live" or "measure" or "amps")
+        {
+            _circuit.Enter(_tour);
+            if (circuitMode == "placed")
+            {
+                _circuit.PlaceSample();
+            }
+            else if (circuitMode == "live")
+            {
+                _circuit.PlaceLive();
+            }
+            else if (circuitMode == "measure")
+            {
+                _circuit.PlaceMeasure();
+            }
+            else if (circuitMode == "amps")
+            {
+                _circuit.PlaceAmpSpan();
+            }
+
+            if (string.Equals(Environment.GetEnvironmentVariable("QUANTUM_HIDE_GRID"), "1", StringComparison.Ordinal) &&
+                _circuit.GridShown)
+            {
+                _circuit.ToggleGrid();
+            }
+        }
 
         if (int.TryParse(Environment.GetEnvironmentVariable("QUANTUM_START_STEP"), out int step) &&
             step >= 0)
@@ -129,7 +165,28 @@ public sealed class QuantumGame : GameBase
         _popup.Update(_tour, early, uiMouse);
         if (early.ShowHud && !_popup.WantsMouse && !early.ShowEli5 && !early.ShowHelp)
         {
-            _controls.Update(_tour, uiMouse, deltaTime);
+            if (_circuit.Open)
+            {
+                _circuitPanel.Update(uiMouse, deltaTime);
+            }
+            else
+            {
+                _controls.Update(_tour, _circuit, uiMouse, deltaTime);
+            }
+        }
+
+        // Enter hides the circuit grid. T hides the top bar and the footer. A text field keeps both keys.
+        if (_circuit.Open && !TextField.Focused)
+        {
+            if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.KpEnter))
+            {
+                _circuit.ToggleGrid();
+            }
+
+            if (Raylib.IsKeyPressed(KeyboardKey.T))
+            {
+                _circuit.ToggleChrome();
+            }
         }
 
         if (Raylib.IsKeyPressed(KeyboardKey.Escape))
@@ -147,14 +204,18 @@ public sealed class QuantumGame : GameBase
 
         // While a popup is open or HUD is hidden, skip tour/edit hotkeys that would steal focus.
         // I / H / F / scroll keys are handled by ScrollPopup (F still works with HUD off).
-        if (_tour.ShowHud && !_tour.PopupOpen)
+        if (_tour.ShowHud && !_tour.PopupOpen && !_circuit.Open)
         {
             HandleTourKeys();
             HandleEditKeys();
+        }
+
+        if (_tour.ShowHud && !_tour.PopupOpen)
+        {
             HandleUiZoomKeys();
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.S))
+        if (Raylib.IsKeyPressed(KeyboardKey.S) && !_visualizer.Flying)
         {
             CaptureScreenshot(DefaultScreenshotPath());
         }
@@ -165,8 +226,7 @@ public sealed class QuantumGame : GameBase
         }
 
         _tour.Update(deltaTime);
-        SceneState scene = _tour.BuildScene();
-        _visualizer.Update(deltaTime, scene);
+        _visualizer.Update(deltaTime, PresentScene());
 
         if (_screenshotTimer >= 0f)
         {
@@ -191,7 +251,7 @@ public sealed class QuantumGame : GameBase
             Raylib.SetMouseOffset(0, 0);
         }
 
-        SceneState scene = _tour.BuildScene();
+        SceneState scene = PresentScene();
         Vector2 uiMouse = _ui.ScreenToUi(Raylib.GetMousePosition());
 
         Raylib.BeginDrawing();
@@ -208,10 +268,12 @@ public sealed class QuantumGame : GameBase
                 _visualizer.Hover,
                 uiMouse,
                 _controls,
+                _circuitPanel,
                 _popup,
                 _ui.Zoom,
                 _uiScaleToast,
-                _visualizer.KetAnchors);
+                _visualizer.KetAnchors,
+                _visualizer.CameraModeName);
             _ui.EndAndBlit();
         }
         else
@@ -230,6 +292,12 @@ public sealed class QuantumGame : GameBase
     public override void Dispose()
     {
         _ui.Dispose();
+    }
+
+    private SceneState PresentScene()
+    {
+        SceneState tourScene = _tour.BuildScene();
+        return _circuit.Open ? _circuit.BuildScene(tourScene) : tourScene;
     }
 
     private void HandleTourKeys()
@@ -324,10 +392,10 @@ public sealed class QuantumGame : GameBase
 
     private void HandleEditKeys()
     {
-        if (Raylib.IsKeyPressed(KeyboardKey.Tab))
+        if (Raylib.IsKeyPressed(KeyboardKey.Tab) &&
+            (Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)))
         {
-            bool back = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
-            _tour.CycleQubit(back ? -1 : 1);
+            _tour.CycleQubit(1);
         }
 
         const double thetaStep = 0.06;
@@ -343,12 +411,12 @@ public sealed class QuantumGame : GameBase
             _tour.NudgeTheta(thetaStep * Raylib.GetFrameTime() * 60.0);
         }
 
-        if (Raylib.IsKeyDown(KeyboardKey.A))
+        if (!_visualizer.Flying && Raylib.IsKeyDown(KeyboardKey.A))
         {
             _tour.NudgePhi(-phiStep * Raylib.GetFrameTime() * 60.0);
         }
 
-        if (Raylib.IsKeyDown(KeyboardKey.D))
+        if (!_visualizer.Flying && Raylib.IsKeyDown(KeyboardKey.D))
         {
             _tour.NudgePhi(phiStep * Raylib.GetFrameTime() * 60.0);
         }

@@ -18,6 +18,9 @@ public enum HoverKind
     QubitSlot,
     GateChip,
     Grid,
+    LiveState,
+    OnOff,
+    Amps,
 }
 
 /// <summary>

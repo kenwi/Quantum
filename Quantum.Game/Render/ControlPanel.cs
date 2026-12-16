@@ -1,4 +1,5 @@
 using System.Numerics;
+using Quantum.Circuit;
 using Quantum.Demos;
 using Quantum.Gates;
 using Quantum.State;
@@ -37,6 +38,7 @@ internal sealed class ControlPanel
     private Rectangle _btnPrev;
     private Rectangle _btnNext;
     private Rectangle _btnPause;
+    private Rectangle _btnCircuit;
     private Vector2 _uiMouse;
     private const float TipDelay = 0.5f;
     private string? _hoverKey;
@@ -47,7 +49,7 @@ internal sealed class ControlPanel
 
     public bool WantsMouse { get; private set; }
 
-    public void Update(ExampleTour tour, Vector2 uiMouse, float deltaTime)
+    public void Update(ExampleTour tour, CircuitGrid circuit, Vector2 uiMouse, float deltaTime)
     {
         _uiMouse = uiMouse;
         WantsMouse = false;
@@ -120,6 +122,13 @@ internal sealed class ControlPanel
         {
             WantsMouse = true;
             tour.Previous();
+            return;
+        }
+
+        if (Contains(_btnCircuit, uiMouse))
+        {
+            WantsMouse = true;
+            circuit.Enter(tour);
             return;
         }
 
@@ -254,6 +263,7 @@ internal sealed class ControlPanel
         DrawButton(_btnPrev, "Prev");
         DrawButton(_btnPause, scene.Paused ? "Play" : "Pause");
         DrawButton(_btnNext, "Next");
+        DrawButton(_btnCircuit, "Circuit");
 
         double p0 = Math.Cos(scene.Theta * 0.5);
         p0 *= p0;
@@ -335,6 +345,7 @@ internal sealed class ControlPanel
                 ? "Resume auto-advance."
                 : "Pause auto-advance. The scene stays until you step."),
             ("next", _btnNext, "Next lesson. The tour stays paused."),
+            ("circuit", _btnCircuit, "Open the grid. Drag H, X, CX, a sphere, Live, On/Off, or Amps onto a cell. +row and +col grow it. -row and -col shrink it."),
             ("x", _btnX, "Pauli-X. Sure 0 and sure 1 trade places. An arrow on the red cap stays."),
             ("y", _btnY, "Pauli-Y. Sure 0 ends at sure 1. The ring turns. The arrow does not go green."),
             ("z", _btnZ, "Pauli-Z. The arrow flips to the other side. Column heights stay."),
@@ -421,10 +432,11 @@ internal sealed class ControlPanel
 
         // Dense panels keep the wire name on the title row, so the buttons start sooner.
         int y = (int)panel.Y + 6 + titleSize + (compact ? 6 : 2 + bodySize + 6);
-        int btnW = (w - gap * 2) / 3;
+        int btnW = (w - gap * 3) / 4;
         _btnPrev = new Rectangle(x, y, btnW, btnH);
-        _btnPause = new Rectangle(x + btnW + gap, y, btnW, btnH);
-        _btnNext = new Rectangle(x + (btnW + gap) * 2, y, w - (btnW + gap) * 2, btnH);
+        _btnPause = new Rectangle(x + (btnW + gap), y, btnW, btnH);
+        _btnNext = new Rectangle(x + (btnW + gap) * 2, y, btnW, btnH);
+        _btnCircuit = new Rectangle(x + (btnW + gap) * 3, y, w - (btnW + gap) * 3, btnH);
 
         int trackH = compact ? 8 : 12;
         int labelSize = compact ? 12 : 15;

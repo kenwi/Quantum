@@ -39,7 +39,7 @@ internal sealed class ScrollPopup
         "Live edits\n" +
         "  Theta / phi sliders   Set Bloch angles; 3D updates live\n" +
         "  Q / E   Nudge theta    A / D   Nudge phi\n" +
-        "  Tab / Shift+Tab   Select register wire\n" +
+        "  Shift+Tab   Select register wire\n" +
         "  X / Y / Z keys   Pauli gates on the selected wire (arrow travels on the sphere)\n" +
         "  M   Measure selected wire\n" +
         "  B   Measure many copies and tally 0s and 1s (live state stays)\n" +
@@ -48,11 +48,16 @@ internal sealed class ScrollPopup
         "  H gate button   Hadamard (keyboard H opens Help)\n" +
         "  S gate button   Quarter turn around Z (keyboard S saves a screenshot)\n" +
         "  Red button   Red-axis question on both wires of an entangled pair\n" +
+        "  Circuit button   Empty grid. Drag H, X, CX, a sphere, Live, On/Off, or Amps. Each row picks a start. +row and +col grow it. -row and -col shrink it\n" +
+        "  Enter   Hide or show the circuit grid. A focused text field keeps the key\n" +
+        "  T   Hide the top bar and the footer so the toolbox sits on the bottom edge. T again restores them\n" +
         "\n" +
         "UI and camera\n" +
         "  F / HUD chip   Hide or show 2D HUD + hover tips (clean 3D)\n" +
         "  + / -   Scale UI content (45%-200%; texture still fills the window)    Ctrl+0   Reset to 65%\n" +
-        "  O   Toggle auto-orbit    Arrows   Look around\n" +
+        "  Tab   Switch Orbit and Flying. The name shows beside the subtitle\n" +
+        "  Orbit   Arrows look. Shift+Up closer, Shift+Down farther. O toggles auto-orbit\n" +
+        "  Flying   WASD moves. Arrows rotate. Pitch stays where you set it\n" +
         "  Hover 3D parts   Educational tips (when HUD is on)\n" +
         "  Hover a tweak button   A short note after a moment. A click hides it\n" +
         "  S   Screenshot";

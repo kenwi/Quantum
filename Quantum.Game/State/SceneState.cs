@@ -1,4 +1,18 @@
+using Quantum.Amplitudes;
+
 namespace Quantum.State;
+
+/// <summary>One dropped gate or sphere, sitting on the flat circuit grid.</summary>
+public readonly record struct CircuitMark(
+    int Wire,
+    int Column,
+    bool Sphere,
+    string Label,
+    string Tip,
+    QubitView View,
+    double[]? Chances = null,
+    bool OnOff = false,
+    Complex[]? Amplitudes = null);
 
 /// <summary>
 /// Everything the 3D layer needs for one frame. Examples only mutate Quantum state;
@@ -11,6 +25,16 @@ public sealed class SceneState
     public required string Explanation { get; init; }
     public required string Eli5 { get; init; }
     public required IReadOnlyList<QubitView> Qubits { get; init; }
+
+    /// <summary>Wire count while the circuit is open. Zero on the lesson tour.</summary>
+    public int CircuitWireCount { get; init; }
+
+    /// <summary>Column count while the circuit is open. Zero on the lesson tour.</summary>
+    public int CircuitColumnCount { get; init; }
+
+    /// <summary>Gates and spheres the user has dropped. Empty cells are absent.</summary>
+    public IReadOnlyList<CircuitMark> CircuitMarks { get; init; } = [];
+
     public string? OutcomeNote { get; init; }
     public int ExampleIndex { get; init; }
     public int ExampleCount { get; init; }

@@ -33,10 +33,15 @@ internal static class UiFrame
         string HotkeyLine2);
 
     public const string Hotkeys =
-        "I explain   H help   F clean 3D   SPACE pause   [ ] step   +/- zoom   Tab wire   X/Y/Z/M gates   Esc quit";
+        "I explain   H help   F clean 3D   SPACE pause   Arrows look   Shift+Up/Down closer/farther   [ ] step   +/- zoom   Tab camera   X/Y/Z/M gates   Esc quit";
 
-    public static Metrics Measure(int qubitCount)
+    public static Metrics Measure(int qubitCount) => Measure(qubitCount, circuit: false);
+
+    public static Metrics Measure(int qubitCount, bool circuit)
     {
+        string hotkeySource = circuit
+            ? Hotkeys.Replace("F clean 3D   ", "F clean 3D   Enter hide grid   T tidy   ", StringComparison.Ordinal)
+            : Hotkeys;
         int width = Math.Max(320, UiCanvas.DesignWidth);
         int height = Math.Max(200, UiCanvas.DesignHeight);
         bool tight = height < 520 || width < 860;
@@ -64,7 +69,7 @@ internal static class UiFrame
 
         int lineW = width - margin * 2;
         int hotkeySize = smallSize;
-        string hotkeyLine = Hotkeys;
+        string hotkeyLine = hotkeySource;
         string hotkeyLine2 = string.Empty;
         if (UiType.Width(hotkeyLine, hotkeySize) > lineW)
         {
@@ -75,13 +80,13 @@ internal static class UiFrame
 
             if (UiType.Width(hotkeyLine, hotkeySize) > lineW)
             {
-                (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySize, lineW);
+                (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySource, hotkeySize, lineW);
                 while (hotkeySize > 11 &&
                        (UiType.Width(hotkeyLine, hotkeySize) > lineW ||
                         UiType.Width(hotkeyLine2, hotkeySize) > lineW))
                 {
                     hotkeySize--;
-                    (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySize, lineW);
+                    (hotkeyLine, hotkeyLine2) = SplitHotkeys(hotkeySource, hotkeySize, lineW);
                 }
             }
         }
@@ -185,9 +190,9 @@ internal static class UiFrame
     /// <summary>
     /// Break the hotkey line on its wide gaps so both pieces fit. Never ends on an ellipsis.
     /// </summary>
-    private static (string First, string Second) SplitHotkeys(int fontSize, int maxWidth)
+    private static (string First, string Second) SplitHotkeys(string hotkeys, int fontSize, int maxWidth)
     {
-        string[] parts = Hotkeys.Split("   ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] parts = hotkeys.Split("   ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var first = new List<string>();
         var second = new List<string>();
         foreach (string part in parts)

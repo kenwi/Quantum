@@ -16,19 +16,25 @@ internal static class Hud
         HoverTarget? hover,
         Vector2 uiMouse,
         ControlPanel controls,
+        CircuitPanel circuit,
         ScrollPopup popup,
         float uiZoom,
         float scaleToastSeconds,
-        IReadOnlyList<StateVisualizer.KetAnchor> ketAnchors)
+        IReadOnlyList<StateVisualizer.KetAnchor> ketAnchors,
+        string cameraMode)
     {
-        UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count);
+        UiFrame.Metrics frame = UiFrame.Measure(scene.Qubits.Count, circuit.Open);
         int width = frame.Width;
         int height = frame.Height;
 
-        Raylib.DrawRectangle(0, 0, width, frame.Top, Palette.Panel);
-        Raylib.DrawRectangle(0, height - frame.Bottom, width, frame.Bottom, Palette.Panel);
+        bool tidy = circuit.Open && circuit.Tidy;
+        if (!tidy)
+        {
+            Raylib.DrawRectangle(0, 0, width, frame.Top, Palette.Panel);
+            Raylib.DrawRectangle(0, height - frame.Bottom, width, frame.Bottom, Palette.Panel);
+        }
 
-        if (!scene.Paused)
+        if (!tidy && !scene.Paused)
         {
             int trackW = width - frame.Margin * 2;
             int progW = (int)(trackW * scene.HoldProgress);
@@ -37,67 +43,89 @@ internal static class Hud
             Raylib.DrawRectangle(frame.Margin, barY, progW, 3, Palette.Accent);
         }
 
-        int exampleSize = frame.SmallSize;
-        string progress = $"Example {scene.ExampleIndex + 1}/{scene.ExampleCount}";
-        int exampleMax = (int)frame.Help.X - frame.Margin - 8;
-        UiType.Draw(UiFrame.Fit(progress, exampleSize, exampleMax), frame.Margin, frame.Margin + 3, exampleSize, Palette.Dim);
-
-        int titleY = frame.Margin + (int)frame.Help.Height + 6;
-        int statusW = 120;
-        int titleMax = width - frame.Margin * 2 - statusW - 8;
-        UiType.Draw(UiFrame.Fit(scene.Title, frame.TitleSize, titleMax), frame.Margin, titleY, frame.TitleSize, Palette.Title);
-
-        string fpsText = $"{fps:0} FPS";
-        UiType.Draw(
-            UiFrame.Fit(fpsText, frame.SmallSize, statusW),
-            width - frame.Margin - statusW,
-            titleY + 4,
-            frame.SmallSize,
-            Palette.Dim);
-
-        int subY = titleY + frame.TitleSize + 4;
-        string mode = scene.Paused ? "PAUSED" : "AUTO";
-        int modeW = UiType.Width(mode, frame.SubSize) + 8;
-        int subMax = width - frame.Margin * 2 - modeW - 8;
-        UiType.Draw(
-            UiFrame.Fit(scene.Subtitle, frame.SubSize, subMax, UiFace.Regular),
-            frame.Margin,
-            subY,
-            frame.SubSize,
-            Palette.Accent,
-            UiFace.Regular);
-        UiType.Draw(mode, width - frame.Margin - modeW + 8, subY, frame.SubSize, scene.Paused ? Palette.State : Palette.Accent);
-        DrawRecipe(scene, frame, subY + frame.SubSize + 8);
-
-        string footer = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? scene.Explanation : scene.OutcomeNote;
-        Color footerColor = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? Palette.Body : Palette.Accent;
-        UiType.Draw(
-            UiFrame.Fit(footer, frame.BodySize, (int)frame.Explain.Width, UiFace.Regular),
-            (int)frame.Explain.X,
-            (int)frame.Explain.Y,
-            frame.BodySize,
-            footerColor,
-            UiFace.Regular);
-
-        UiType.Draw(
-            frame.HotkeyLine,
-            (int)frame.Hotkeys.X,
-            (int)frame.Hotkeys.Y,
-            frame.HotkeySize,
-            Palette.Dim);
-        if (!string.IsNullOrEmpty(frame.HotkeyLine2))
+        if (!tidy)
         {
+            int exampleSize = frame.SmallSize;
+            string progress = scene.ExampleCount <= 0
+                ? "Circuit"
+                : $"Example {scene.ExampleIndex + 1}/{scene.ExampleCount}";
+            int exampleMax = (int)frame.Help.X - frame.Margin - 8;
+            UiType.Draw(UiFrame.Fit(progress, exampleSize, exampleMax), frame.Margin, frame.Margin + 3, exampleSize, Palette.Dim);
+
+            int titleY = frame.Margin + (int)frame.Help.Height + 6;
+            int statusW = 120;
+            int titleMax = width - frame.Margin * 2 - statusW - 8;
+            UiType.Draw(UiFrame.Fit(scene.Title, frame.TitleSize, titleMax), frame.Margin, titleY, frame.TitleSize, Palette.Title);
+
+            string fpsText = $"{fps:0} FPS";
             UiType.Draw(
-                frame.HotkeyLine2,
+                UiFrame.Fit(fpsText, frame.SmallSize, statusW),
+                width - frame.Margin - statusW,
+                titleY + 4,
+                frame.SmallSize,
+                Palette.Dim);
+
+            int subY = titleY + frame.TitleSize + 4;
+            string mode = scene.Paused ? "PAUSED" : "AUTO";
+            int modeW = UiType.Width(mode, frame.SubSize) + 8;
+            int camW = UiType.Width(cameraMode, frame.SubSize) + 8;
+            int subMax = width - frame.Margin * 2 - modeW - camW - 16;
+            UiType.Draw(
+                UiFrame.Fit(scene.Subtitle, frame.SubSize, subMax, UiFace.Regular),
+                frame.Margin,
+                subY,
+                frame.SubSize,
+                Palette.Accent,
+                UiFace.Regular);
+            UiType.Draw(mode, width - frame.Margin - modeW + 8, subY, frame.SubSize, scene.Paused ? Palette.State : Palette.Accent);
+            UiType.Draw(cameraMode, width - frame.Margin - modeW - camW - 8, subY, frame.SubSize, Palette.Title);
+            DrawRecipe(scene, frame, subY + frame.SubSize + 8);
+
+            string footer = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? scene.Explanation : scene.OutcomeNote;
+            Color footerColor = string.IsNullOrWhiteSpace(scene.OutcomeNote) ? Palette.Body : Palette.Accent;
+            UiType.Draw(
+                UiFrame.Fit(footer, frame.BodySize, (int)frame.Explain.Width, UiFace.Regular),
+                (int)frame.Explain.X,
+                (int)frame.Explain.Y,
+                frame.BodySize,
+                footerColor,
+                UiFace.Regular);
+
+            UiType.Draw(
+                frame.HotkeyLine,
                 (int)frame.Hotkeys.X,
-                (int)frame.Hotkeys.Y + frame.HotkeySize + 2,
+                (int)frame.Hotkeys.Y,
                 frame.HotkeySize,
                 Palette.Dim);
+            if (!string.IsNullOrEmpty(frame.HotkeyLine2))
+            {
+                UiType.Draw(
+                    frame.HotkeyLine2,
+                    (int)frame.Hotkeys.X,
+                    (int)frame.Hotkeys.Y + frame.HotkeySize + 2,
+                    frame.HotkeySize,
+                    Palette.Dim);
+            }
+        }
+        else
+        {
+            UiType.Draw(cameraMode, frame.Margin, frame.Margin, frame.SubSize, Palette.Title);
         }
 
         DrawQubitLegend(scene, frame);
         DrawKetLabels(ketAnchors, frame, scene);
-        controls.Draw(scene);
+        if (circuit.Open)
+        {
+            circuit.Draw();
+            if (!circuit.GridShown)
+            {
+                DrawGridHint(frame);
+            }
+        }
+        else
+        {
+            controls.Draw(scene);
+        }
 
         if (scaleToastSeconds > 0f)
         {
@@ -107,7 +135,7 @@ internal static class Hud
         // Hover tips stay in the open slot. The scroll popup draws last so it covers them.
         if (!scene.ShowEli5 && !scene.ShowHelp)
         {
-            DrawHoverTooltip(hover, frame);
+            DrawHoverTooltip(hover, frame, uiMouse, circuit.Open);
         }
 
         popup.Draw(scene);
@@ -115,6 +143,17 @@ internal static class Hud
         {
             DrawMouseMarker(uiMouse, hover is not null);
         }
+    }
+
+    private static void DrawGridHint(UiFrame.Metrics frame)
+    {
+        const string hint = "Enter shows the circuit grid";
+        int size = frame.BodySize;
+        int tw = UiType.Width(hint, size, UiFace.Regular);
+        int x = frame.Margin;
+        int y = (int)frame.Tweak.Y + 8;
+        Raylib.DrawRectangle(x, y, tw + 20, size + 12, new Color(18, 22, 32, 220));
+        UiType.Draw(hint, x + 10, y + 6, size, Palette.Title, UiFace.Regular);
     }
 
     private static void DrawRecipe(SceneState scene, UiFrame.Metrics frame, int y)
@@ -160,23 +199,29 @@ internal static class Hud
         UiType.Draw(text, x + 18, y + 10, size, fg);
     }
 
-    private static void DrawHoverTooltip(HoverTarget? hover, UiFrame.Metrics frame)
+    private static void DrawHoverTooltip(HoverTarget? hover, UiFrame.Metrics frame, Vector2 uiMouse, bool besidePointer)
     {
         Rectangle slot = frame.TooltipSlot;
-        if (hover is null || slot.Width < 80 || slot.Height < 36)
+        if (hover is null || (!besidePointer && (slot.Width < 80 || slot.Height < 36)))
         {
             return;
         }
 
         HoverTarget tip = hover.Value;
-        const int pad = 12;
+        const int pad = 16;
         int rightLimit = (int)frame.Live.X - 14;
-        int roomW = Math.Max(80, (int)slot.Width - 8);
-        roomW = Math.Min(roomW, Math.Max(80, rightLimit - (int)slot.X));
-        int roomH = Math.Max(36, (int)slot.Height - 8);
-        int titleSize = roomH < 120 ? 16 : 20;
-        int bodySize = roomH < 120 ? 14 : 16;
-        int maxText = Math.Max(40, Math.Min(420, roomW - pad * 2));
+        int roomW = besidePointer ? 520 : Math.Max(80, (int)slot.Width - 8);
+        if (!besidePointer)
+        {
+            roomW = Math.Min(roomW, Math.Max(80, rightLimit - (int)slot.X));
+        }
+
+        int roomH = besidePointer ? 280 : Math.Max(36, (int)slot.Height - 8);
+        int titleSize = besidePointer ? 28 : roomH < 120 ? 16 : 20;
+        int bodySize = besidePointer ? 24 : roomH < 120 ? 14 : 16;
+        int maxText = besidePointer
+            ? 480
+            : Math.Max(40, Math.Min(420, roomW - pad * 2));
         int maxLines = Math.Max(1, (roomH - pad * 2 - titleSize - 8) / (bodySize + 4));
 
         List<string> bodyLines = UiType.Wrap(tip.Body, bodySize, maxText, UiFace.Regular);
@@ -187,14 +232,42 @@ internal static class Hud
         }
 
         int boxW = Math.Min(roomW, maxText + pad * 2);
-        int boxH = Math.Min(roomH, pad * 2 + titleSize + 8 + bodyLines.Count * (bodySize + 4));
-        int bottomLimit = (int)frame.Tweak.Y - 14;
-        int x = Math.Min((int)slot.X + (int)slot.Width - boxW, rightLimit - boxW);
-        int y = (int)slot.Y + 4;
-        x = Math.Clamp(x, (int)slot.X, Math.Max((int)slot.X, rightLimit - boxW));
-        if (y + boxH > bottomLimit)
+        int boxH = Math.Min(roomH, pad * 2 + titleSize + 8 + bodyLines.Count * (bodySize + 6));
+        if (besidePointer)
         {
-            y = Math.Max((int)frame.Top + 8, bottomLimit - boxH);
+            int textW = UiType.Width(tip.Title, titleSize);
+            foreach (string line in bodyLines)
+            {
+                textW = Math.Max(textW, UiType.Width(line, bodySize, UiFace.Regular));
+            }
+
+            boxW = textW + pad * 2;
+            boxH = pad * 2 + titleSize + 8 + Math.Max(1, bodyLines.Count) * (bodySize + 6);
+        }
+
+        int x;
+        int y;
+        if (besidePointer)
+        {
+            x = (int)uiMouse.X + 22;
+            y = (int)uiMouse.Y - boxH / 2;
+            if (x + boxW > frame.Width - 8)
+            {
+                x = Math.Max(8, (int)uiMouse.X - boxW - 16);
+            }
+
+            y = Math.Clamp(y, 8, Math.Max(8, frame.Height - boxH - 8));
+        }
+        else
+        {
+            int bottomLimit = (int)frame.Tweak.Y - 14;
+            x = Math.Min((int)slot.X + (int)slot.Width - boxW, rightLimit - boxW);
+            y = (int)slot.Y + 4;
+            x = Math.Clamp(x, (int)slot.X, Math.Max((int)slot.X, rightLimit - boxW));
+            if (y + boxH > bottomLimit)
+            {
+                y = Math.Max((int)frame.Top + 8, bottomLimit - boxH);
+            }
         }
 
         Raylib.DrawRectangle(x, y, boxW, boxH, Palette.Tooltip);
@@ -206,7 +279,7 @@ internal static class Hud
         foreach (string line in bodyLines)
         {
             UiType.Draw(line, x + pad, lineY, bodySize, Palette.Body, UiFace.Regular);
-            lineY += bodySize + 4;
+            lineY += bodySize + 6;
         }
     }
 
